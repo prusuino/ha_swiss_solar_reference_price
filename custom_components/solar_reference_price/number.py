@@ -18,6 +18,9 @@ from .const import (
 from .device import device_info, entry_suffix
 from .localization import t
 
+# Setting a value only stores an option of the config entry: nothing to limit.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
@@ -33,7 +36,7 @@ async def async_setup_entry(
 class _OptionNumber(NumberEntity):
     """Base class: reads/writes a config entry option value."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_native_unit_of_measurement = "Rp/kWh"
     _attr_native_min_value = PRICE_RP_MIN

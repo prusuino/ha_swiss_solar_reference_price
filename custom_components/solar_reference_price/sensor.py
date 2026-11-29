@@ -27,6 +27,9 @@ from .coordinator import SolarReferencePriceCoordinator
 from .device import device_info as _device_info, entry_suffix
 from .localization import t
 
+# Read-only entities fed by one coordinator: nothing to limit.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
@@ -47,7 +50,7 @@ async def async_setup_entry(
 class ReferenceMarketPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], SensorEntity):
     """Current PV reference market price (Rp/kWh), published quarterly by the SFOE."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_native_unit_of_measurement = "Rp/kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:cash-sync"
@@ -84,7 +87,7 @@ class ReferenceMarketPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinato
 class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], SensorEntity):
     """Computed feed-in price: max(reference market price, minimum price) + GoO surcharge."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_native_unit_of_measurement = "CHF/kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:transmission-tower-export"
@@ -131,7 +134,7 @@ class _DiagnosticSensorBase(CoordinatorEntity[SolarReferencePriceCoordinator], S
     hidden attributes on a single sensor), so they show up as separate rows
     under the device's Diagnostics section."""
 
-    _attr_has_entity_name = False
+    _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
