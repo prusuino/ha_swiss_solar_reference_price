@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 — 2026-11-29
 
 - **Quality scale Silver.** The test suite now covers the whole integration (a complete entry from setup to unload, both price sensors, the diagnostic sensors, the two number entities, the behavior while the SFOE file cannot be read, and the diagnostics download): 99 % of statements and branches, and the test workflow fails below 95 %. The entities declare `has_entity_name` and `PARALLEL_UPDATES`; the manifest declares the **silver** tier. Entity ids stay as they are. Entity names stay as they are on Home Assistant 2026.10 and newer; on an older version the device name is now put in front of the entity name.
 
