@@ -34,5 +34,43 @@
       "title": "Swiss Solar Reference Price: Datendatei nicht lesbar",
       "description": "Die BFE-Datei unter {host} wurde heruntergeladen, konnte aber mehrere Aktualisierungen in Folge nicht gelesen werden; ihr Format hat sich vermutlich geändert. Die Preissensoren bleiben nicht verfügbar, bis die Integration aktualisiert ist. Bitte melde es im Issue-Tracker der Integration."
     }
+  },
+  "entity": {
+    "sensor": {
+      "reference_price": {
+        "name": "Referenzmarktpreis PV"
+      },
+      "feedin_price": {
+        "name": "Einspeisepreis"
+      },
+      "diagnostics_host": {
+        "name": "Diagnose: Quelle (Host)"
+      },
+      "diagnostics_path": {
+        "name": "Diagnose: Pfad"
+      },
+      "diagnostics_quarter": {
+        "name": "Diagnose: Quartal/Jahr"
+      },
+      "diagnostics_last_checked": {
+        "name": "Diagnose: Letzte Prüfung"
+      }
+    },
+    "number": {
+      "min_price": {
+        "name": "Mindestpreis"
+      },
+      "goo_surcharge": {
+        "name": "Herkunftsnachweis-Aufschlag"
+      }
+    }
+  },
+  "exceptions": {
+    "source_unreachable": {
+      "message": "Die BFE-Quelle für den Referenzmarktpreis ist nicht erreichbar: {error}"
+    },
+    "csv_unreadable": {
+      "message": "Die CSV-Datei des BFE konnte nicht gelesen werden: {error}"
+    }
   }
 }

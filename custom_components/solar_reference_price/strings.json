@@ -34,5 +34,43 @@
       "title": "Swiss Solar Reference Price: data file unreadable",
       "description": "The SFOE file at {host} was downloaded but could not be read for several refreshes in a row; its format has probably changed. The price sensors stay unavailable until the integration is updated. Please report it on the integration's issue tracker."
     }
+  },
+  "entity": {
+    "sensor": {
+      "reference_price": {
+        "name": "PV Reference Market Price"
+      },
+      "feedin_price": {
+        "name": "Feed-in Price"
+      },
+      "diagnostics_host": {
+        "name": "Diagnostics: Source (Host)"
+      },
+      "diagnostics_path": {
+        "name": "Diagnostics: Path"
+      },
+      "diagnostics_quarter": {
+        "name": "Diagnostics: Quarter/Year"
+      },
+      "diagnostics_last_checked": {
+        "name": "Diagnostics: Last Checked"
+      }
+    },
+    "number": {
+      "min_price": {
+        "name": "Minimum Price"
+      },
+      "goo_surcharge": {
+        "name": "Guarantee of Origin Surcharge"
+      }
+    }
+  },
+  "exceptions": {
+    "source_unreachable": {
+      "message": "The SFOE reference market price source is unreachable: {error}"
+    },
+    "csv_unreadable": {
+      "message": "The SFOE CSV file could not be read: {error}"
+    }
   }
 }

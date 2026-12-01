@@ -34,5 +34,43 @@
       "title": "Swiss Solar Reference Price: file dati non leggibile",
       "description": "Il file dell'UFE all'indirizzo {host} è stato scaricato ma non è stato possibile leggerlo per diversi aggiornamenti consecutivi; il suo formato è probabilmente cambiato. I sensori dei prezzi restano non disponibili finché l'integrazione non viene aggiornata. Segnalalo nel tracker dei problemi dell'integrazione."
     }
+  },
+  "entity": {
+    "sensor": {
+      "reference_price": {
+        "name": "Prezzo di riferimento di mercato FV"
+      },
+      "feedin_price": {
+        "name": "Prezzo di ripresa"
+      },
+      "diagnostics_host": {
+        "name": "Diagnostica: fonte (host)"
+      },
+      "diagnostics_path": {
+        "name": "Diagnostica: percorso"
+      },
+      "diagnostics_quarter": {
+        "name": "Diagnostica: trimestre/anno"
+      },
+      "diagnostics_last_checked": {
+        "name": "Diagnostica: ultimo controllo"
+      }
+    },
+    "number": {
+      "min_price": {
+        "name": "Prezzo minimo"
+      },
+      "goo_surcharge": {
+        "name": "Supplemento garanzia d'origine"
+      }
+    }
+  },
+  "exceptions": {
+    "source_unreachable": {
+      "message": "La fonte dell'UFE per il prezzo di riferimento di mercato non è raggiungibile: {error}"
+    },
+    "csv_unreadable": {
+      "message": "Non è stato possibile leggere il file CSV dell'UFE: {error}"
+    }
   }
 }

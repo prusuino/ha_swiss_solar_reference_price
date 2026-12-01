@@ -34,5 +34,43 @@
       "title": "Swiss Solar Reference Price : fichier de données illisible",
       "description": "Le fichier de l'OFEN à l'adresse {host} a été téléchargé mais n'a pu être lu lors de plusieurs actualisations consécutives ; son format a probablement changé. Les capteurs de prix restent indisponibles jusqu'à la mise à jour de l'intégration. Merci de le signaler dans le suivi des problèmes de l'intégration."
     }
+  },
+  "entity": {
+    "sensor": {
+      "reference_price": {
+        "name": "Prix de référence du marché PV"
+      },
+      "feedin_price": {
+        "name": "Prix de reprise"
+      },
+      "diagnostics_host": {
+        "name": "Diagnostic : source (hôte)"
+      },
+      "diagnostics_path": {
+        "name": "Diagnostic : chemin"
+      },
+      "diagnostics_quarter": {
+        "name": "Diagnostic : trimestre/année"
+      },
+      "diagnostics_last_checked": {
+        "name": "Diagnostic : dernière vérification"
+      }
+    },
+    "number": {
+      "min_price": {
+        "name": "Prix minimum"
+      },
+      "goo_surcharge": {
+        "name": "Supplément garantie d'origine"
+      }
+    }
+  },
+  "exceptions": {
+    "source_unreachable": {
+      "message": "La source de l'OFEN pour le prix de référence du marché est injoignable : {error}"
+    },
+    "csv_unreadable": {
+      "message": "Le fichier CSV de l'OFEN n'a pas pu être lu : {error}"
+    }
   }
 }

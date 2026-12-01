@@ -16,7 +16,6 @@ from .const import (
     PRICE_RP_STEP,
 )
 from .device import device_info, entry_suffix
-from .localization import t
 
 # Setting a value only stores an option of the config entry: nothing to limit.
 PARALLEL_UPDATES = 0
@@ -43,7 +42,6 @@ class _OptionNumber(NumberEntity):
     _attr_native_max_value = PRICE_RP_MAX
     _attr_native_step = PRICE_RP_STEP
     _attr_mode = NumberMode.BOX
-    _attr_icon = "mdi:cash-edit"
 
     _option_key: str
     _default: float
@@ -79,12 +77,12 @@ class MinPriceNumber(_OptionNumber):
 
     _option_key = CONF_MIN_PRICE_RP
     _default = DEFAULT_MIN_PRICE_RP
+    _attr_translation_key = "min_price"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
-        self._attr_name = t("min_price_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_min_price"
-        # Fixed object ids (here and below), independent of the localized
+        # Fixed object ids (here and below), independent of the translated
         # name, with the entry's discriminator appended so they stay tied
         # to their config entry.
         self.entity_id = f"number.solar_reference_price_min_price_{entry_suffix(entry)}"
@@ -95,9 +93,9 @@ class GooSurchargeNumber(_OptionNumber):
 
     _option_key = CONF_GOO_SURCHARGE_RP
     _default = DEFAULT_GOO_SURCHARGE_RP
+    _attr_translation_key = "goo_surcharge"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
-        self._attr_name = t("goo_surcharge_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_goo_surcharge"
         self.entity_id = f"number.solar_reference_price_goo_surcharge_{entry_suffix(entry)}"

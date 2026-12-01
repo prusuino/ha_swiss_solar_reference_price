@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "sensor": {
+      "reference_price": {
+        "default": "mdi:cash-sync"
+      },
+      "feedin_price": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "diagnostics_host": {
+        "default": "mdi:web"
+      },
+      "diagnostics_path": {
+        "default": "mdi:file-outline"
+      },
+      "diagnostics_quarter": {
+        "default": "mdi:calendar-outline"
+      },
+      "diagnostics_last_checked": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "number": {
+      "min_price": {
+        "default": "mdi:cash-edit"
+      },
+      "goo_surcharge": {
+        "default": "mdi:cash-edit"
+      }
+    }
+  }
+}

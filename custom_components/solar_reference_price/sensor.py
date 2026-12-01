@@ -25,7 +25,6 @@ from .const import (
 )
 from .coordinator import SolarReferencePriceCoordinator
 from .device import device_info as _device_info, entry_suffix
-from .localization import t
 
 # Read-only entities fed by one coordinator: nothing to limit.
 PARALLEL_UPDATES = 0
@@ -53,16 +52,15 @@ class ReferenceMarketPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinato
     _attr_has_entity_name = True
     _attr_native_unit_of_measurement = "Rp/kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:cash-sync"
+    _attr_translation_key = "reference_price"
 
     def __init__(
         self, hass: HomeAssistant, coordinator: SolarReferencePriceCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
-        self._attr_name = t("reference_price_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_reference_price"
         self._attr_device_info = _device_info(hass, entry)
-        # Fixed object ids (here and below), independent of the localized
+        # Fixed object ids (here and below), independent of the translated
         # name, with the entry's discriminator appended so they stay tied
         # to their config entry.
         self.entity_id = f"sensor.solar_reference_price_{entry_suffix(entry)}"
@@ -90,14 +88,13 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
     _attr_has_entity_name = True
     _attr_native_unit_of_measurement = "CHF/kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:transmission-tower-export"
+    _attr_translation_key = "feedin_price"
 
     def __init__(
         self, hass: HomeAssistant, coordinator: SolarReferencePriceCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
-        self._attr_name = t("feedin_price_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_feedin_price"
         self._attr_device_info = _device_info(hass, entry)
         self.entity_id = f"sensor.solar_reference_price_feedin_price_{entry_suffix(entry)}"
@@ -132,17 +129,18 @@ class _DiagnosticSensorBase(CoordinatorEntity[SolarReferencePriceCoordinator], S
     """Shared setup for the diagnostic sensors below — each shows exactly one
     piece of source info as its own visible entity (rather than bundled as
     hidden attributes on a single sensor), so they show up as separate rows
-    under the device's Diagnostics section."""
+    under the device's Diagnostics section. The name and the icon come from
+    the translation key diagnostics_<id_suffix>."""
 
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
         self, hass: HomeAssistant, coordinator: SolarReferencePriceCoordinator,
-        entry: ConfigEntry, name_key: str, id_suffix: str,
+        entry: ConfigEntry, id_suffix: str,
     ) -> None:
         super().__init__(coordinator)
-        self._attr_name = t(name_key, hass)
+        self._attr_translation_key = f"diagnostics_{id_suffix}"
         self._attr_unique_id = f"{entry.entry_id}_diagnostics_{id_suffix}"
         self._attr_device_info = _device_info(hass, entry)
         self.entity_id = (
@@ -152,12 +150,13 @@ class _DiagnosticSensorBase(CoordinatorEntity[SolarReferencePriceCoordinator], S
 
 class DiagnosticHostSensor(_DiagnosticSensorBase):
     """The host the quarterly price CSV is fetched from. The full URL is
-    available as an attribute for copy-pasting."""
+    available as an attribute for copy-pasting. A constant, so new
+    installations start with it disabled."""
 
-    _attr_icon = "mdi:web"
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, hass, coordinator, entry):
-        super().__init__(hass, coordinator, entry, "diagnostics_host_name", "host")
+        super().__init__(hass, coordinator, entry, "host")
 
     @property
     def native_value(self):
@@ -170,12 +169,13 @@ class DiagnosticHostSensor(_DiagnosticSensorBase):
 
 class DiagnosticPathSensor(_DiagnosticSensorBase):
     """Path of the CSV file on the source host (the file sits at the root,
-    so this includes the file name)."""
+    so this includes the file name). A constant as well: disabled on new
+    installations."""
 
-    _attr_icon = "mdi:file-outline"
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, hass, coordinator, entry):
-        super().__init__(hass, coordinator, entry, "diagnostics_path_name", "path")
+        super().__init__(hass, coordinator, entry, "path")
 
     @property
     def native_value(self):
@@ -186,10 +186,8 @@ class DiagnosticQuarterSensor(_DiagnosticSensorBase):
     """The most recent quarter the published data covers (e.g. "Q2 2026") —
     the data's own validity period, so a stale source becomes visible."""
 
-    _attr_icon = "mdi:calendar-outline"
-
     def __init__(self, hass, coordinator, entry):
-        super().__init__(hass, coordinator, entry, "diagnostics_quarter_name", "quarter")
+        super().__init__(hass, coordinator, entry, "quarter")
 
     @property
     def native_value(self):
@@ -205,10 +203,9 @@ class DiagnosticLastCheckedSensor(_DiagnosticSensorBase):
     """When the CSV was last successfully fetched and parsed."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:clock-check-outline"
 
     def __init__(self, hass, coordinator, entry):
-        super().__init__(hass, coordinator, entry, "diagnostics_last_checked_name", "last_checked")
+        super().__init__(hass, coordinator, entry, "last_checked")
 
     @property
     def native_value(self):

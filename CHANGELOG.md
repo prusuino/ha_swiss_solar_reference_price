@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Quality scale: Gold.** The entity names now come from Home Assistant's translation files (translation keys) instead of the integration's own lookup, the entity icons moved to `icons.json`, and the two messages for a failed refresh (SFOE source unreachable, CSV unreadable) are translated into German, English, French and Italian. The manifest declares the **gold** tier.
+- **What you notice:** next to nothing. Friendly names still start with the device name and keep their wording in all four languages (*Swiss Solar Reference Price (SFOE) Feed-in Price*); entity ids, unique ids, values, units, attributes and history are unchanged, and a name you set yourself is kept. On a **new** installation the two diagnostic sensors with constant values, `sensor.solar_reference_price_diagnostics_host_<id>` and `sensor.solar_reference_price_diagnostics_path_<id>`, start disabled; existing installations keep them enabled.
+
 ## 1.7.0 — 2026-11-29
 
 - **Quality scale Silver.** The test suite now covers the whole integration (a complete entry from setup to unload, both price sensors, the diagnostic sensors, the two number entities, the behavior while the SFOE file cannot be read, and the diagnostics download): 99 % of statements and branches, and the test workflow fails below 95 %. The entities declare `has_entity_name` and `PARALLEL_UPDATES`; the manifest declares the **silver** tier. Entity ids stay as they are. Entity names stay as they are on Home Assistant 2026.10 and newer; on an older version the device name is now put in front of the entity name.

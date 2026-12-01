@@ -6,7 +6,7 @@
 [![Validate](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/tests.yml)
 [![Home Assistant](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprusuino%2Fha_swiss_solar_reference_price%2Fmain%2Fhacs.json&query=%24.homeassistant&label=Home%20Assistant&suffix=%2B&color=41BDF5)](https://www.home-assistant.io/)
-[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Silver-c0c0c0.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Gold-d4af37.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
 [![Downloads](https://img.shields.io/github/downloads/prusuino/ha_swiss_solar_reference_price/total?label=Downloads&color=brightgreen)](https://github.com/prusuino/ha_swiss_solar_reference_price/releases)
 <a href="https://www.buymeacoffee.com/prusuino"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="20"></a>
 
@@ -37,12 +37,12 @@ Under the Swiss Energy Support Ordinance (EnFV), grid operators may base solar f
 | `sensor.solar_reference_price_feedin_price_<id>` | Sensor | Computed feed-in price in **CHF/kWh**: `max(reference market price, minimum price) + guarantee-of-origin surcharge` |
 | `number.solar_reference_price_min_price_<id>` | Number | Minimum price floor (Rp/kWh) — directly adjustable |
 | `number.solar_reference_price_goo_surcharge_<id>` | Number | Guarantee-of-origin surcharge (Rp/kWh) — directly adjustable |
-| `sensor.solar_reference_price_diagnostics_host_<id>` | Sensor (diagnostic) | Host the CSV is fetched from (`www.bfe-ogd.ch`). Attribute: `csv_url` (the full URL) |
-| `sensor.solar_reference_price_diagnostics_path_<id>` | Sensor (diagnostic) | Path of the CSV file on that host (`/ogd60_rmp_quartalspreise.csv`) |
+| `sensor.solar_reference_price_diagnostics_host_<id>` | Sensor (diagnostic) | Host the CSV is fetched from (`www.bfe-ogd.ch`). Attribute: `csv_url` (the full URL). *Disabled by default* |
+| `sensor.solar_reference_price_diagnostics_path_<id>` | Sensor (diagnostic) | Path of the CSV file on that host (`/ogd60_rmp_quartalspreise.csv`). *Disabled by default* |
 | `sensor.solar_reference_price_diagnostics_quarter_<id>` | Sensor (diagnostic) | Most recent quarter the published data covers (e.g. `"Q2 2026"`), so a stale source becomes visible. Attribute: `quarters_in_dataset` (number of quarters in the CSV) |
 | `sensor.solar_reference_price_diagnostics_last_checked_<id>` | Sensor (diagnostic) | Timestamp (`timestamp` device class) of the last successful fetch and parse of the CSV |
 
-The four diagnostic sensors carry the *diagnostic* entity category: Home Assistant lists them in the device's **Diagnostics** section and leaves them out of auto-generated dashboards.
+The four diagnostic sensors carry the *diagnostic* entity category: Home Assistant lists them in the device's **Diagnostics** section and leaves them out of auto-generated dashboards. The host and the path never change, so a new installation starts with these two sensors disabled; enable them on the device page under **Settings → Devices & services** if you want them. An installation that already has them keeps them enabled.
 
 The integration suggests these object ids itself when an entity is first created, so they do not depend on your Home Assistant language — only the displayed names are localized. `<id>` stands for the last four characters of the config entry's id, in lower case (for example `sensor.solar_reference_price_feedin_price_7f3a`); it keeps each id tied to the config entry it belongs to. Installs set up with version 1.2.0 or earlier keep the ids they already have — the unsuffixed form (`sensor.solar_reference_price`, `sensor.solar_reference_price_feedin_price`, …) or, from version 1.1.1 and earlier, `sensor.feedin_price`, `number.min_price` and `number.goo_surcharge`: Home Assistant applies a suggested id only on first creation. Rename them in the entity settings if you want a different form.
 
@@ -98,7 +98,7 @@ template:
 
 ## Quality scale
 
-The integration declares **Silver** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/): on top of the Bronze rules (a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, no duplicate entries, runtime data on the config entry) the entities go unavailable and say so in the log while the SFOE file cannot be read, the entry unloads cleanly, and a test suite covers more than 95 % of the code on every push. The tier is self-assessed, as it is for every custom integration; the per-rule status, including what is still open for Gold, is in `custom_components/solar_reference_price/quality_scale.yaml`.
+The integration declares **Gold** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). Bronze: a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, no duplicate entries, runtime data on the config entry. Silver on top of it: the entities go unavailable and say so in the log while the SFOE file cannot be read, the entry unloads cleanly, parallel updates are declared, and a test suite covers more than 95 % of the code on every push (the test workflow fails below that). Gold on top of that: one service device for the entry, a diagnostics download, repair notices, entity names, icons and error messages from the translation files in German, English, French and Italian, the two constant diagnostic sensors disabled by default, and documentation of the data updates, use cases, examples, known limitations and troubleshooting. Open for Platinum: strict typing. The tier is self-assessed, as it is for every custom integration; the per-rule status is in `custom_components/solar_reference_price/quality_scale.yaml`.
 
 ## Notes
 

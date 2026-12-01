@@ -1,6 +1,8 @@
 """The SFOE CSV reader of the coordinator, against a faked download."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -72,3 +74,29 @@ async def test_unreachable_source_and_broken_csv(hass: HomeAssistant, enable_cus
     with patch("custom_components.solar_reference_price.coordinator.async_get_clientsession", return_value=_Session(_Response("Jahr,Quartal,Preis\n2026,Q1,75\n"))):
         with pytest.raises(UpdateFailed, match="parse"):
             await _coordinator(hass)._async_update_data()
+
+
+async def test_a_failed_refresh_carries_the_key_of_its_translated_message(hass: HomeAssistant, enable_custom_integrations) -> None:
+    session = "custom_components.solar_reference_price.coordinator.async_get_clientsession"
+    with patch(session, return_value=_Session(_Response("", status=503))):
+        with pytest.raises(UpdateFailed) as unreachable:
+            await _coordinator(hass)._async_update_data()
+    error = unreachable.value
+    assert (error.translation_domain, error.translation_key) == (DOMAIN, "source_unreachable")
+    assert error.translation_placeholders == {"error": "HTTP 503"}
+    # The plain message stays what the log and the entry show.
+    assert str(error) == "SFOE reference market price source unreachable: HTTP 503"
+
+    with patch(session, return_value=_Session(_Response("Year,Period\n"))):
+        with pytest.raises(UpdateFailed) as unreadable:
+            await _coordinator(hass)._async_update_data()
+    error = unreadable.value
+    assert (error.translation_domain, error.translation_key) == (DOMAIN, "csv_unreadable")
+    assert error.translation_placeholders == {"error": "Empty CSV response"}
+    assert str(error) == "Failed to parse the SFOE CSV: Empty CSV response"
+
+    folder = Path(__file__).parent.parent / "custom_components" / DOMAIN
+    for path in [folder / "strings.json", *sorted((folder / "translations").glob("*.json"))]:
+        messages = json.loads(path.read_text(encoding="utf-8"))["exceptions"]
+        assert set(messages) == {"source_unreachable", "csv_unreadable"}, path.name
+        assert all("{error}" in text["message"] for text in messages.values()), path.name

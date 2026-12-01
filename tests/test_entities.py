@@ -3,6 +3,10 @@ diagnostic sensors, the two number entities that change the options, and
 what the entities show when the SFOE file cannot be read."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
@@ -33,6 +37,18 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
+def _as_existing_installation(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Register the two constant diagnostic sensors before the setup, as an
+    installation from before they were disabled by default has them: an
+    entity that is already in the registry keeps being enabled."""
+    registry = er.async_get(hass)
+    for key in ("host", "path"):
+        registry.async_get_or_create(
+            "sensor", DOMAIN, f"{entry.entry_id}_diagnostics_{key}", config_entry=entry,
+            suggested_object_id=f"solar_reference_price_diagnostics_{key}_ab12",
+        )
+
+
 def _state(hass: HomeAssistant, entity_id: str) -> State:
     state = hass.states.get(entity_id)
     assert state is not None, f"{entity_id} is missing"
@@ -44,6 +60,7 @@ async def test_sensors_of_a_loaded_entry(
 ) -> None:
     aioclient_mock.get(CSV_URL, text=CSV)
     entry = _entry(hass)
+    _as_existing_installation(hass, entry)
     await _setup(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
 
@@ -155,6 +172,7 @@ async def test_entities_without_data_are_unknown(
 ) -> None:
     aioclient_mock.get(CSV_URL, text=CSV)
     entry = _entry(hass)
+    _as_existing_installation(hass, entry)
     await _setup(hass, entry)
     entry.runtime_data.async_set_updated_data(None)
     await hass.async_block_till_done()
@@ -217,7 +235,7 @@ async def test_unload_removes_the_entities_and_open_repair_notices(
 async def test_names_follow_the_language_of_home_assistant(
     hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    hass.config.language = "de-CH"
+    hass.config.language = "de"
     aioclient_mock.get(CSV_URL, text=CSV)
     entry = _entry(hass)
     await _setup(hass, entry)
@@ -227,3 +245,107 @@ async def test_names_follow_the_language_of_home_assistant(
     assert names["number.solar_reference_price_min_price_ab12"] == "Mindestpreis"
     device = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)[0]
     assert device.name == "Referenzmarktpreis Solar Schweiz (BFE)"
+
+
+ENTITY_IDS = {
+    "sensor.solar_reference_price_ab12": "reference_price",
+    "sensor.solar_reference_price_feedin_price_ab12": "feedin_price",
+    "sensor.solar_reference_price_diagnostics_host_ab12": "diagnostics_host",
+    "sensor.solar_reference_price_diagnostics_path_ab12": "diagnostics_path",
+    "sensor.solar_reference_price_diagnostics_quarter_ab12": "diagnostics_quarter",
+    "sensor.solar_reference_price_diagnostics_last_checked_ab12": "diagnostics_last_checked",
+    "number.solar_reference_price_min_price_ab12": "min_price",
+    "number.solar_reference_price_goo_surcharge_ab12": "goo_surcharge",
+}
+COMPONENT = Path(__file__).parent.parent / "custom_components" / DOMAIN
+
+
+def _texts(language: str) -> dict:
+    return json.loads((COMPONENT / "translations" / f"{language}.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("language", ["de", "en", "fr", "it"])
+async def test_entity_ids_and_unique_ids_stay_in_every_language(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, language: str
+) -> None:
+    """The ids an installation has had since 1.3.0: they depend neither on
+    the language nor on where the names come from."""
+    hass.config.language = language
+    aioclient_mock.get(CSV_URL, text=CSV)
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert {e.entity_id: e.unique_id for e in entities} == {
+        entity_id: f"{entry.entry_id}_{key}" for entity_id, key in ENTITY_IDS.items()
+    }
+    assert {e.entity_id: e.translation_key for e in entities} == ENTITY_IDS
+    assert all(e.has_entity_name for e in entities)
+    device = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)[0]
+    assert device.identifiers == {(DOMAIN, entry.entry_id)}
+
+
+@pytest.mark.parametrize(
+    ("language", "price_name", "friendly_name"),
+    [
+        ("de", "Referenzmarktpreis PV", "Referenzmarktpreis Solar Schweiz (BFE) Referenzmarktpreis PV"),
+        ("en", "PV Reference Market Price", "Swiss Solar Reference Price (SFOE) PV Reference Market Price"),
+        ("fr", "Prix de référence du marché PV", "Prix de référence du marché solaire suisse (OFEN) Prix de référence du marché PV"),
+        ("it", "Prezzo di riferimento di mercato FV", "Prezzo di riferimento di mercato solare svizzero (UFE) Prezzo di riferimento di mercato FV"),
+    ],
+)
+async def test_names_come_from_the_translation_files(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker,
+    language: str, price_name: str, friendly_name: str,
+) -> None:
+    hass.config.language = language
+    aioclient_mock.get(CSV_URL, text=CSV)
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    texts = _texts(language)["entity"]
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert {e.entity_id: e.original_name for e in entities} == {
+        entity_id: texts[entity_id.split(".")[0]][key]["name"] for entity_id, key in ENTITY_IDS.items()
+    }
+    assert texts["sensor"]["reference_price"]["name"] == price_name
+    # The device name in front, as Home Assistant does it with has_entity_name.
+    assert _state(hass, "sensor.solar_reference_price_ab12").attributes["friendly_name"] == friendly_name
+
+
+async def test_icons_come_from_icons_json(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(CSV_URL, text=CSV)
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    icons = json.loads((COMPONENT / "icons.json").read_text(encoding="utf-8"))["entity"]
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    for entity in entities:
+        assert entity.original_icon is None, entity.entity_id
+        assert icons[entity.domain][entity.translation_key]["default"].startswith("mdi:"), entity.entity_id
+    assert {f"{domain}.{key}" for domain, keys in icons.items() for key in keys} == {
+        f"{e.domain}.{e.translation_key}" for e in entities
+    }
+    assert "icon" not in _state(hass, "sensor.solar_reference_price_ab12").attributes
+
+
+async def test_constant_diagnostic_sensors_are_disabled_on_a_new_installation(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(CSV_URL, text=CSV)
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    registry = er.async_get(hass)
+    disabled = {
+        e.entity_id: e.disabled_by
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if e.disabled_by is not None
+    }
+    assert disabled == {
+        "sensor.solar_reference_price_diagnostics_host_ab12": er.RegistryEntryDisabler.INTEGRATION,
+        "sensor.solar_reference_price_diagnostics_path_ab12": er.RegistryEntryDisabler.INTEGRATION,
+    }
+    assert hass.states.get("sensor.solar_reference_price_diagnostics_host_ab12") is None
+    assert hass.states.get("sensor.solar_reference_price_diagnostics_path_ab12") is None
+    # Everything else is there from the start.
+    for entity_id in set(ENTITY_IDS) - set(disabled):
+        assert _state(hass, entity_id).state not in ("unknown", "unavailable"), entity_id

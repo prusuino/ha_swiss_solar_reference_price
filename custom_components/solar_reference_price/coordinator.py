@@ -39,7 +39,12 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
                 text = await resp.text()
         except Exception as err:
             self.issues.failure("unreachable", {"host": "www.bfe-ogd.ch"})
-            raise UpdateFailed(f"SFOE reference market price source unreachable: {err}") from err
+            raise UpdateFailed(
+                f"SFOE reference market price source unreachable: {err}",
+                translation_domain=DOMAIN,
+                translation_key="source_unreachable",
+                translation_placeholders={"error": str(err)},
+            ) from err
         self.issues.clear("unreachable")
 
         try:
@@ -62,7 +67,12 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
             chf_kwh = round(float(latest["Price_pv_CHF_MWh"]) / 1000, 5)
         except Exception as err:
             self.issues.failure("unreadable", {"host": "www.bfe-ogd.ch"})
-            raise UpdateFailed(f"Failed to parse the SFOE CSV: {err}") from err
+            raise UpdateFailed(
+                f"Failed to parse the SFOE CSV: {err}",
+                translation_domain=DOMAIN,
+                translation_key="csv_unreadable",
+                translation_placeholders={"error": str(err)},
+            ) from err
         self.issues.clear("unreadable")
 
         return {
