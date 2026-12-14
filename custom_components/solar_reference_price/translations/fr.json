@@ -5,6 +5,7 @@
         "title": "Prix de référence du marché solaire suisse (OFEN)",
         "description": "Configure le capteur pour le prix de référence du marché solaire publié trimestriellement par l'OFEN (art. 15 OEneR), ainsi qu'un prix de reprise calculé à partir de celui-ci.",
         "data": {
+          "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
           "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)"
         }
@@ -19,6 +20,7 @@
       "init": {
         "title": "Paramètres du prix de référence",
         "data": {
+          "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
           "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)"
         }
@@ -33,6 +35,14 @@
     "unreadable": {
       "title": "Swiss Solar Reference Price : fichier de données illisible",
       "description": "Le fichier de l'OFEN à l'adresse {host} a été téléchargé mais n'a pu être lu lors de plusieurs actualisations consécutives ; son format a probablement changé. Les capteurs de prix restent indisponibles jusqu'à la mise à jour de l'intégration. Merci de le signaler dans le suivi des problèmes de l'intégration."
+    },
+    "spot_unreachable": {
+      "title": "Swiss Solar Reference Price: prix spot inaccessibles",
+      "description": "Les prix day-ahead chez {host} n'ont pas pu être lus plusieurs fois de suite. Le prix de reprise n'a plus de valeur dès que les prix déjà lus sont épuisés; il se rétablit de lui-même et cet avis disparaît à la prochaine lecture réussie."
+    },
+    "rate_unreachable": {
+      "title": "Swiss Solar Reference Price: taux de change inaccessible",
+      "description": "Le taux EUR chez {host} n'a pas pu être lu plusieurs fois de suite. Le dernier taux connu reste utilisé, le prix de reprise peut donc différer légèrement; cet avis disparaît à la prochaine lecture réussie."
     }
   },
   "entity": {
@@ -71,6 +81,17 @@
     },
     "csv_unreadable": {
       "message": "Le fichier CSV de l'OFEN n'a pas pu être lu : {error}"
+    },
+    "spot_unreachable": {
+      "message": "Les prix day-ahead n'ont pas pu être lus: {error}"
+    }
+  },
+  "selector": {
+    "remuneration": {
+      "options": {
+        "quarterly": "Prix de marché de référence du trimestre (règle jusqu'à fin 2026; sans compteur intelligent jusqu'à fin 2027)",
+        "spot": "Prix spot day-ahead du quart d'heure (règle dès 2027)"
+      }
     }
   }
 }

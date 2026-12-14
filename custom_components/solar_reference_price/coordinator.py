@@ -30,6 +30,10 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
             update_interval=UPDATE_INTERVAL,
         )
         self.issues = IssueReporter(hass, entry.entry_id)
+        # Set by the entry setup: the remuneration rule the entry was loaded
+        # with, and the spot prices where that rule needs them.
+        self.remuneration: str | None = None
+        self.spot = None
 
     async def _async_update_data(self) -> dict:
         session = async_get_clientsession(self.hass)

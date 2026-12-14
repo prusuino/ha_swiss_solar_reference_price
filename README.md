@@ -34,7 +34,7 @@ Under the Swiss Energy Support Ordinance (EnFV), grid operators may base solar f
 | Entity | Type | Description |
 |---|---|---|
 | `sensor.solar_reference_price_<id>` | Sensor | Current quarterly PV reference market price, in **Rp/kWh** (Swiss Rappen). Attributes: `quarter` (e.g. `"Q2 2026"`), `chf_kwh` (same value in CHF/kWh), `history` (list of the last 8 quarters) |
-| `sensor.solar_reference_price_feedin_price_<id>` | Sensor | Computed feed-in price in **CHF/kWh**: `max(reference market price, minimum price) + guarantee-of-origin surcharge` |
+| `sensor.solar_reference_price_feedin_price_<id>` | Sensor | Computed feed-in price in **CHF/kWh**: `max(reference market price, minimum price) + guarantee-of-origin surcharge`, or on the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027) the day-ahead spot price of the quarter-hour plus the surcharge |
 | `number.solar_reference_price_min_price_<id>` | Number | Minimum price floor (Rp/kWh) — directly adjustable |
 | `number.solar_reference_price_goo_surcharge_<id>` | Number | Guarantee-of-origin surcharge (Rp/kWh) — directly adjustable |
 | `sensor.solar_reference_price_diagnostics_host_<id>` | Sensor (diagnostic) | Host the CSV is fetched from (`www.bfe-ogd.ch`). Attribute: `csv_url` (the full URL). *Disabled by default* |
@@ -73,8 +73,34 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 
 1. Go to **Settings → Devices & Services → Add Integration**.
 2. Search for **"Swiss Solar Reference Price (SFOE)"**.
-3. Enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies.
+3. Choose how the feed-in price is worked out (quarterly reference market price, or the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)) and enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies.
 4. Done — the entities above appear immediately, and the two price parameters can be changed later either via the integration's **Configure** dialog or directly through the `number.solar_reference_price_min_price_<id>` / `number.solar_reference_price_goo_surcharge_<id>` entities (e.g. from a dashboard). Either way the feed-in price is recalculated immediately, without reloading the integration or downloading the CSV again.
+
+## The spot rule from 2027
+
+From 1 January 2027 the Energy Ordinance (Art. 12) no longer takes the quarterly reference market price as the price of fed-in electricity. Where you have no other agreement with your grid operator, the price is the **day-ahead spot price of the Swiss market area at the time of the feed-in**, converted at the Swiss National Bank's daily EUR rate. Existing plants without a smart meter stay on the quarterly rule until the meter is installed, at the latest until the end of 2027.
+
+The setup and **Configure** dialogs therefore ask *How the feed-in price is worked out*:
+
+- **Quarterly reference market price** — the calculation as before, and the default. An existing installation stays on it until you change it.
+- **Day-ahead spot price of the quarter-hour** — the feed-in price sensor shows the spot price of the present quarter of an hour plus your guarantee-of-origin surcharge, and changes every 15 minutes. It can be negative.
+
+On the spot rule the feed-in price sensor has these additional attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `spot_price_chf_kwh`, `spot_price_eur_mwh` | The spot price of the present quarter-hour, converted and as published |
+| `exchange_rate`, `exchange_rate_date` | The EUR rate used and the day it is from (weekends and public holidays: the last working day) |
+| `raw_today`, `raw_tomorrow` | The price curve, one entry per quarter-hour with `start`, `end` and `value` (surcharge included). Tomorrow's prices appear in the early afternoon; until then `raw_tomorrow` is empty |
+| `prices_until` | How far the published prices reach |
+| `premium_quarter`, `premium_chf_kwh` | What the minimum remuneration added per kWh in the latest published quarter (see below) |
+
+What to know about it:
+
+- **The minimum remuneration is not in the value.** For plants below 150 kW the ordinance (Art. 12a) keeps a minimum, 6 Rp/kWh for photovoltaics below 30 kW. It is settled per quarter: if the quarter's reference market price ends up below the minimum, the difference is paid on top. That difference is only known once the SFOE has published the quarter, so the sensor shows the spot price without it; `premium_chf_kwh` tells you what it was for the latest published quarter, worked out from the minimum price you entered.
+- **Only without another agreement.** A grid operator that pays its own feed-in tariff is not covered by this rule; stay on the quarterly calculation or use your operator's figures then.
+- **Tomorrow's rate.** A day's prices are converted with that day's EUR rate. Until it is published (shortly after noon on working days) the last known rate is used, so tomorrow's curve and this morning's values can still move in the fourth decimal.
+- **Sources.** The day-ahead prices come from [Energy-Charts](https://www.energy-charts.info) (Fraunhofer ISE, licence CC BY 4.0), the EUR rate from the Swiss National Bank's feed of daily rates. Both are read without an account and sparingly: the prices once in the morning and again from 13:00 until tomorrow's are out, the rate until the one of the day is there. Your grid operator settles with its own exchange data, so small differences are possible. While the prices cannot be read, the ones already known keep applying; after that the feed-in price has no value. An installation on the quarterly rule never contacts either source.
 
 ## Example: using `sensor.solar_reference_price_feedin_price_<id>` in a cost calculation
 

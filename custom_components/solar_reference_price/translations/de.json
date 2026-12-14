@@ -5,6 +5,7 @@
         "title": "Referenzmarktpreis Solar Schweiz (BFE)",
         "description": "Legt den Sensor für den quartalsweise vom BFE publizierten Referenzmarktpreis (Art. 15 EnFV) an, sowie einen daraus berechneten Einspeisepreis.",
         "data": {
+          "remuneration": "Wie der Einspeisepreis berechnet wird",
           "min_price_rp": "Mindestpreis (Rp/kWh)",
           "goo_surcharge_rp": "Herkunftsnachweis-Aufschlag (Rp/kWh)"
         }
@@ -19,6 +20,7 @@
       "init": {
         "title": "Referenzmarktpreis-Einstellungen",
         "data": {
+          "remuneration": "Wie der Einspeisepreis berechnet wird",
           "min_price_rp": "Mindestpreis (Rp/kWh)",
           "goo_surcharge_rp": "Herkunftsnachweis-Aufschlag (Rp/kWh)"
         }
@@ -33,6 +35,14 @@
     "unreadable": {
       "title": "Swiss Solar Reference Price: Datendatei nicht lesbar",
       "description": "Die BFE-Datei unter {host} wurde heruntergeladen, konnte aber mehrere Aktualisierungen in Folge nicht gelesen werden; ihr Format hat sich vermutlich geändert. Die Preissensoren bleiben nicht verfügbar, bis die Integration aktualisiert ist. Bitte melde es im Issue-Tracker der Integration."
+    },
+    "spot_unreachable": {
+      "title": "Swiss Solar Reference Price: Spotpreise nicht erreichbar",
+      "description": "Die Day-Ahead-Preise bei {host} liessen sich mehrmals hintereinander nicht lesen. Der Einspeisepreis hat keinen Wert mehr, sobald die schon gelesenen Preise aufgebraucht sind; er erholt sich von selbst, und dieser Hinweis verschwindet mit dem nächsten erfolgreichen Abruf."
+    },
+    "rate_unreachable": {
+      "title": "Swiss Solar Reference Price: Wechselkurs nicht erreichbar",
+      "description": "Der EUR-Kurs bei {host} liess sich mehrmals hintereinander nicht lesen. Es wird weiter mit dem letzten bekannten Kurs gerechnet, der Einspeisepreis kann deshalb leicht abweichen; dieser Hinweis verschwindet mit dem nächsten erfolgreichen Abruf."
     }
   },
   "entity": {
@@ -71,6 +81,17 @@
     },
     "csv_unreadable": {
       "message": "Die CSV-Datei des BFE konnte nicht gelesen werden: {error}"
+    },
+    "spot_unreachable": {
+      "message": "Die Day-Ahead-Preise liessen sich nicht lesen: {error}"
+    }
+  },
+  "selector": {
+    "remuneration": {
+      "options": {
+        "quarterly": "Referenzmarktpreis des Quartals (Regel bis Ende 2026; ohne intelligenten Zähler bis Ende 2027)",
+        "spot": "Day-Ahead-Spotpreis der Viertelstunde (Regel ab 2027)"
+      }
     }
   }
 }

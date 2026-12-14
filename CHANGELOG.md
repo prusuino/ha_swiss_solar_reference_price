@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 — 2026-12-14
+
+- **New: the spot rule that applies from 2027.** From 1 January 2027 the Energy Ordinance (Art. 12) prices fed-in electricity at the day-ahead spot price of the Swiss market area at the time of the feed-in, converted at the Swiss National Bank's daily EUR rate, where nothing else is agreed with the grid operator. The setup and **Configure** dialogs now ask how the feed-in price is worked out. With *Day-ahead spot price of the quarter-hour* the feed-in price sensor follows the spot price every 15 minutes, plus your guarantee-of-origin surcharge, and carries the curve for today and tomorrow (`raw_today`, `raw_tomorrow`), the rate used and what the minimum remuneration added in the latest published quarter. The prices come from Energy-Charts (Fraunhofer ISE, CC BY 4.0), the rate from the Swiss National Bank.
+- **Nothing changes unless you choose it.** An existing installation stays on the quarterly calculation, which also remains the rule for plants without a smart meter until the end of 2027, and contacts no new source. The minimum remuneration of a running quarter is not part of the spot value, because it is only known once the quarter's reference market price is published; the README explains the details.
+
 ## 1.8.0 — 2026-12-01
 
 - **Quality scale: Gold.** The entity names now come from Home Assistant's translation files (translation keys) instead of the integration's own lookup, the entity icons moved to `icons.json`, and the two messages for a failed refresh (SFOE source unreachable, CSV unreadable) are translated into German, English, French and Italian. The manifest declares the **gold** tier.

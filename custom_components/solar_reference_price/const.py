@@ -10,6 +10,18 @@ UPDATE_INTERVAL = timedelta(hours=6)
 CONF_MIN_PRICE_RP = "min_price_rp"
 CONF_GOO_SURCHARGE_RP = "goo_surcharge_rp"
 
+# How the feed-in price is worked out: from the quarterly reference market
+# price (the rule until the end of 2026, and until the end of 2027 for
+# plants without a smart meter), or from the day-ahead spot price of the
+# moment (Energy Ordinance, Art. 12, in force from 1 January 2027).
+CONF_REMUNERATION = "remuneration"
+REMUNERATION_QUARTERLY = "quarterly"
+REMUNERATION_SPOT = "spot"
+
+SPOT_URL = "https://api.energy-charts.info/price"
+RATE_URL = "https://www.snb.ch/public/rss/en/exchangeRates"
+SPOT_ATTRIBUTION = "Day-ahead prices: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. EUR rate: Swiss National Bank"
+
 DEFAULT_MIN_PRICE_RP = 6.0
 DEFAULT_GOO_SURCHARGE_RP = 2.0
 

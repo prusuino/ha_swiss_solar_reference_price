@@ -8,8 +8,11 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
+from datetime import timedelta
+
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -22,6 +25,8 @@ from .const import (
     DEFAULT_GOO_SURCHARGE_RP,
     DEFAULT_MIN_PRICE_RP,
     DOMAIN,
+    REMUNERATION_SPOT,
+    SPOT_ATTRIBUTION,
 )
 from .coordinator import SolarReferencePriceCoordinator
 from .device import device_info as _device_info, entry_suffix
@@ -83,7 +88,20 @@ class ReferenceMarketPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinato
 
 
 class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], SensorEntity):
-    """Computed feed-in price: max(reference market price, minimum price) + GoO surcharge."""
+    """Computed feed-in price.
+
+    On the quarterly rule: max(reference market price, minimum price) +
+    GoO surcharge. On the spot rule (Energy Ordinance Art. 12, from 2027):
+    the day-ahead spot price of the present quarter-hour + GoO surcharge.
+    The premium that lifts a quarter to the minimum remuneration is only
+    known once the quarter's reference market price is published, so it is
+    not part of the value; `premium_chf_kwh` shows what it was for the
+    latest published quarter.
+    """
+
+    # The curves are large and change every day; the current value is what
+    # the recorder keeps.
+    _unrecorded_attributes = frozenset({"raw_today", "raw_tomorrow"})
 
     _attr_has_entity_name = True
     _attr_native_unit_of_measurement = "CHF/kWh"
@@ -98,6 +116,23 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         self._attr_unique_id = f"{entry.entry_id}_feedin_price"
         self._attr_device_info = _device_info(hass, entry)
         self.entity_id = f"sensor.solar_reference_price_feedin_price_{entry_suffix(entry)}"
+        self._spot = coordinator.spot if coordinator.remuneration == REMUNERATION_SPOT else None
+        if self._spot is not None:
+            self._attr_attribution = SPOT_ATTRIBUTION
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self._spot is None:
+            return
+        # A new price every quarter of an hour, and whenever prices or the rate were read.
+        self.async_on_remove(self._spot.async_add_listener(self._async_spot_changed))
+        self.async_on_remove(
+            async_track_time_change(self.hass, self._async_spot_changed, minute=[0, 15, 30, 45], second=0)
+        )
+
+    @callback
+    def _async_spot_changed(self, _now=None) -> None:
+        self.async_write_ha_state()
 
     def _min_price_rp(self) -> float:
         return self._entry.options.get(CONF_MIN_PRICE_RP, DEFAULT_MIN_PRICE_RP)
@@ -110,6 +145,9 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         data = self.coordinator.data
         if not data:
             return None
+        if self._spot is not None:
+            spot = self._spot.chf_kwh_at(dt_util.now())
+            return round(spot["chf_kwh"] + self._goo_surcharge_rp() / 100, 5) if spot else None
         price_rp = max(data["rp_kwh"], self._min_price_rp()) + self._goo_surcharge_rp()
         return round(price_rp / 100, 4)
 
@@ -118,10 +156,32 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         data = self.coordinator.data
         if not data:
             return {}
-        return {
+        attributes = {
             "reference_price_chf_kwh": data["chf_kwh"],
             "min_price_chf_kwh": round(self._min_price_rp() / 100, 4),
             "goo_surcharge_chf_kwh": round(self._goo_surcharge_rp() / 100, 4),
+        }
+        if self._spot is None:
+            return attributes
+        now = dt_util.now()
+        surcharge = self._goo_surcharge_rp() / 100
+        spot = self._spot.chf_kwh_at(now)
+        today = self._spot.curve(now.date(), surcharge)
+        tomorrow = self._spot.curve(now.date() + timedelta(days=1), surcharge)
+        return {
+            "remuneration": REMUNERATION_SPOT,
+            **attributes,
+            "spot_price_chf_kwh": round(spot["chf_kwh"], 5) if spot else None,
+            "spot_price_eur_mwh": spot["eur_mwh"] if spot else None,
+            "exchange_rate": spot["rate"] if spot else None,
+            "exchange_rate_date": spot["rate_date"] if spot else None,
+            # What the minimum remuneration added per kWh in the latest
+            # published quarter; the present quarter's is not known yet.
+            "premium_quarter": data["quarter"],
+            "premium_chf_kwh": round(max(self._min_price_rp() - data["rp_kwh"], 0) / 100, 4),
+            "prices_until": (tomorrow or today)[-1]["end"] if (tomorrow or today) else None,
+            "raw_today": today,
+            "raw_tomorrow": tomorrow,
         }
 
 

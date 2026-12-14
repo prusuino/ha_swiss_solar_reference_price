@@ -98,5 +98,5 @@ async def test_a_failed_refresh_carries_the_key_of_its_translated_message(hass: 
     folder = Path(__file__).parent.parent / "custom_components" / DOMAIN
     for path in [folder / "strings.json", *sorted((folder / "translations").glob("*.json"))]:
         messages = json.loads(path.read_text(encoding="utf-8"))["exceptions"]
-        assert set(messages) == {"source_unreachable", "csv_unreadable"}, path.name
+        assert set(messages) == {"source_unreachable", "csv_unreadable", "spot_unreachable"}, path.name
         assert all("{error}" in text["message"] for text in messages.values()), path.name

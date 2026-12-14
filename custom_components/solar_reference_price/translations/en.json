@@ -5,6 +5,7 @@
         "title": "Swiss Solar Reference Price (SFOE)",
         "description": "Sets up the sensor for the quarterly solar reference market price published by the Swiss Federal Office of Energy (Art. 15 EnFV), plus a feed-in price computed from it.",
         "data": {
+          "remuneration": "How the feed-in price is worked out",
           "min_price_rp": "Minimum price (Rp/kWh)",
           "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)"
         }
@@ -19,6 +20,7 @@
       "init": {
         "title": "Reference Price Settings",
         "data": {
+          "remuneration": "How the feed-in price is worked out",
           "min_price_rp": "Minimum price (Rp/kWh)",
           "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)"
         }
@@ -33,6 +35,14 @@
     "unreadable": {
       "title": "Swiss Solar Reference Price: data file unreadable",
       "description": "The SFOE file at {host} was downloaded but could not be read for several refreshes in a row; its format has probably changed. The price sensors stay unavailable until the integration is updated. Please report it on the integration's issue tracker."
+    },
+    "spot_unreachable": {
+      "title": "Swiss Solar Reference Price: spot prices unreachable",
+      "description": "The day-ahead prices at {host} could not be read for several attempts in a row. The feed-in price has no value once the prices already read have run out; it recovers on its own, and this notice disappears with the next successful read."
+    },
+    "rate_unreachable": {
+      "title": "Swiss Solar Reference Price: exchange rate unreachable",
+      "description": "The EUR rate at {host} could not be read for several attempts in a row. The last known rate keeps being used, so the feed-in price may be slightly off; this notice disappears with the next successful read."
     }
   },
   "entity": {
@@ -71,6 +81,17 @@
     },
     "csv_unreadable": {
       "message": "The SFOE CSV file could not be read: {error}"
+    },
+    "spot_unreachable": {
+      "message": "The day-ahead prices could not be read: {error}"
+    }
+  },
+  "selector": {
+    "remuneration": {
+      "options": {
+        "quarterly": "Quarterly reference market price (rule until the end of 2026; without a smart meter until the end of 2027)",
+        "spot": "Day-ahead spot price of the quarter-hour (rule from 2027)"
+      }
     }
   }
 }

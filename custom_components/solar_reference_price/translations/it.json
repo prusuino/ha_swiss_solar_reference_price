@@ -5,6 +5,7 @@
         "title": "Prezzo di riferimento di mercato solare svizzero (UFE)",
         "description": "Configura il sensore per il prezzo di riferimento di mercato solare pubblicato trimestralmente dall'UFE (art. 15 EnFV), oltre a un prezzo di ripresa calcolato da esso.",
         "data": {
+          "remuneration": "Come viene calcolato il prezzo di ripresa",
           "min_price_rp": "Prezzo minimo (Rp/kWh)",
           "goo_surcharge_rp": "Supplemento garanzia d'origine (Rp/kWh)"
         }
@@ -19,6 +20,7 @@
       "init": {
         "title": "Impostazioni prezzo di riferimento",
         "data": {
+          "remuneration": "Come viene calcolato il prezzo di ripresa",
           "min_price_rp": "Prezzo minimo (Rp/kWh)",
           "goo_surcharge_rp": "Supplemento garanzia d'origine (Rp/kWh)"
         }
@@ -33,6 +35,14 @@
     "unreadable": {
       "title": "Swiss Solar Reference Price: file dati non leggibile",
       "description": "Il file dell'UFE all'indirizzo {host} è stato scaricato ma non è stato possibile leggerlo per diversi aggiornamenti consecutivi; il suo formato è probabilmente cambiato. I sensori dei prezzi restano non disponibili finché l'integrazione non viene aggiornata. Segnalalo nel tracker dei problemi dell'integrazione."
+    },
+    "spot_unreachable": {
+      "title": "Swiss Solar Reference Price: prezzi spot non raggiungibili",
+      "description": "Non è stato possibile leggere i prezzi day-ahead presso {host} per più volte di seguito. Il prezzo di ripresa non ha più valore quando i prezzi già letti sono esauriti; si ripristina da solo e questo avviso scompare alla prossima lettura riuscita."
+    },
+    "rate_unreachable": {
+      "title": "Swiss Solar Reference Price: tasso di cambio non raggiungibile",
+      "description": "Non è stato possibile leggere il tasso EUR presso {host} per più volte di seguito. Si continua a usare l'ultimo tasso noto, il prezzo di ripresa può quindi differire leggermente; questo avviso scompare alla prossima lettura riuscita."
     }
   },
   "entity": {
@@ -71,6 +81,17 @@
     },
     "csv_unreadable": {
       "message": "Non è stato possibile leggere il file CSV dell'UFE: {error}"
+    },
+    "spot_unreachable": {
+      "message": "Non è stato possibile leggere i prezzi day-ahead: {error}"
+    }
+  },
+  "selector": {
+    "remuneration": {
+      "options": {
+        "quarterly": "Prezzo di mercato di riferimento del trimestre (regola fino a fine 2026; senza contatore intelligente fino a fine 2027)",
+        "spot": "Prezzo spot day-ahead del quarto d'ora (regola dal 2027)"
+      }
     }
   }
 }

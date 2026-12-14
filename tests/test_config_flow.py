@@ -18,7 +18,7 @@ async def test_setup_stores_the_prices_as_options(hass: HomeAssistant, enable_cu
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_MIN_PRICE_RP: 6, CONF_GOO_SURCHARGE_RP: 2.5})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {}
-    assert result["options"] == {CONF_MIN_PRICE_RP: 6.0, CONF_GOO_SURCHARGE_RP: 2.5}
+    assert result["options"] == {"remuneration": "quarterly", CONF_MIN_PRICE_RP: 6.0, CONF_GOO_SURCHARGE_RP: 2.5}
 
 
 async def test_out_of_range_price_is_rejected_by_the_form(hass: HomeAssistant, enable_custom_integrations) -> None:
@@ -47,4 +47,4 @@ async def test_options_flow(hass: HomeAssistant, enable_custom_integrations) -> 
     assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_MIN_PRICE_RP: 8, CONF_GOO_SURCHARGE_RP: 1.5})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {CONF_MIN_PRICE_RP: 8.0, CONF_GOO_SURCHARGE_RP: 1.5}
+    assert entry.options == {"remuneration": "quarterly", CONF_MIN_PRICE_RP: 8.0, CONF_GOO_SURCHARGE_RP: 1.5}

@@ -4,7 +4,9 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
 from .coordinator import SolarReferencePriceCoordinator
+from .spot import SpotPriceCoordinator
 from .issues import async_clear_entry_issues
 
 type SolarReferencePriceConfigEntry = ConfigEntry[SolarReferencePriceCoordinator]
@@ -15,6 +17,15 @@ PLATFORMS = ["sensor", "number"]
 async def async_setup_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> bool:
     coordinator = SolarReferencePriceCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
+
+    # The spot prices are a second, independent source: an entry on the
+    # quarterly rule never asks for them, and one on the spot rule still
+    # loads while they cannot be read (its feed-in price then has no value).
+    coordinator.remuneration = entry.options.get(CONF_REMUNERATION, REMUNERATION_QUARTERLY)
+    coordinator.spot = None
+    if coordinator.remuneration == REMUNERATION_SPOT:
+        coordinator.spot = SpotPriceCoordinator(hass, entry)
+        await coordinator.spot.async_refresh()
 
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
@@ -29,9 +40,14 @@ async def _async_update_listener(hass: HomeAssistant, entry: SolarReferencePrice
     The two price parameters live in entry.options and the feed-in sensor
     reads them on every state write, so notifying the coordinator's
     listeners is all it takes. The CSV data is not affected by an option
-    change, so nothing is downloaded again either.
+    change, so nothing is downloaded again either. Only a change of the
+    remuneration rule needs a reload: it adds or drops the spot prices.
     """
-    entry.runtime_data.async_update_listeners()
+    coordinator = entry.runtime_data
+    if entry.options.get(CONF_REMUNERATION, REMUNERATION_QUARTERLY) != coordinator.remuneration:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
+    coordinator.async_update_listeners()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> bool:
