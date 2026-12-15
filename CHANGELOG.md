@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1 — 2026-12-15
+
+- **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.
+- Nothing changes in how the integration works.
+
 ## 1.9.0 — 2026-12-14
 
 - **New: the spot rule that applies from 2027.** From 1 January 2027 the Energy Ordinance (Art. 12) prices fed-in electricity at the day-ahead spot price of the Swiss market area at the time of the feed-in, converted at the Swiss National Bank's daily EUR rate, where nothing else is agreed with the grid operator. The setup and **Configure** dialogs now ask how the feed-in price is worked out. With *Day-ahead spot price of the quarter-hour* the feed-in price sensor follows the spot price every 15 minutes, plus your guarantee-of-origin surcharge, and carries the curve for today and tomorrow (`raw_today`, `raw_tomorrow`), the rate used and what the minimum remuneration added in the latest published quarter. The prices come from Energy-Charts (Fraunhofer ISE, CC BY 4.0), the rate from the Swiss National Bank.
