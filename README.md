@@ -16,20 +16,24 @@ A Home Assistant custom integration that tracks the Swiss **reference market pri
 
 ## Highlights
 
-- **The official quarterly price**: the reference market price for photovoltaics (Art. 15 EnFV) from the SFOE's open data, in Rp/kWh, with the quarter it belongs to.
-- **Your feed-in price, computed**: `max(reference price, minimum price) + guarantee-of-origin surcharge` in CHF/kWh — ready for the energy dashboard and cost calculations.
-- **Two numbers to match your grid operator**: minimum price and guarantee-of-origin surcharge, changeable at any time.
-- **Looks after itself**: the source is checked every 6 hours; diagnostic sensors show which file was read and when, and a repair notice appears if it cannot be read.
-- **Stable entity ids**: the same in every Home Assistant language.
-- **Set up in a minute**: two values and done; German, English, French and Italian; diagnostics download.
+- **Your feed-in price, computed**: the higher of reference and minimum price plus the guarantee-of-origin surcharge, in CHF/kWh
+- **Ready for the spot rule from 2027**: the day-ahead spot price of the quarter-hour, with the price curve for today and tomorrow
+- **The official quarterly price**: the SFOE reference market price for photovoltaics in Rp/kWh, with the quarter it belongs to
+- **Two numbers to match your grid operator**: minimum price and guarantee-of-origin surcharge, changeable at any time
+- **Looks after itself**: the source is checked every 6 hours, with diagnostic sensors and a repair notice
+- **Stable entity ids**: the same in every Home Assistant language
+
+![Example dashboard with the reference market price, the computed feed-in price, the two adjustable numbers and the quarterly history](docs/dashboard.png)
+
+[![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_solar_reference_price&category=integration)
+
+The feed-in price is ready for the energy dashboard and for cost calculations. Setup is one short dialog, and a diagnostics download is included.
 
 ## Background
 
 Under the Swiss Energy Support Ordinance (EnFV), grid operators may base solar feed-in remuneration on a quarterly **reference market price** published by the [SFOE](https://www.bfe.admin.ch/). This integration fetches that price automatically from the SFOE's official Open Data CSV and turns it into Home Assistant entities you can use in dashboards, energy-cost calculations, or automations — instead of manually looking up and updating the value every quarter.
 
 ## What it provides
-
-![Example dashboard with the reference market price, the computed feed-in price, the two adjustable numbers and the quarterly history](docs/dashboard.png)
 
 | Entity | Type | Description |
 |---|---|---|
@@ -47,34 +51,6 @@ The four diagnostic sensors carry the *diagnostic* entity category: Home Assista
 The integration suggests these object ids itself when an entity is first created, so they do not depend on your Home Assistant language — only the displayed names are localized. `<id>` stands for the last four characters of the config entry's id, in lower case (for example `sensor.solar_reference_price_feedin_price_7f3a`); it keeps each id tied to the config entry it belongs to. Installs set up with version 1.2.0 or earlier keep the ids they already have — the unsuffixed form (`sensor.solar_reference_price`, `sensor.solar_reference_price_feedin_price`, …) or, from version 1.1.1 and earlier, `sensor.feedin_price`, `number.min_price` and `number.goo_surcharge`: Home Assistant applies a suggested id only on first creation. Rename them in the entity settings if you want a different form.
 
 Data is fetched from `https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv` (the SFOE's official Open Government Data source) every 6 hours. The SFOE publishes new figures roughly 2 weeks after each quarter ends, so 6-hourly polling is more than sufficient — it exists to promptly reflect the new quarter's price once published, not to catch faster changes.
-
-## Language
-
-Entity names, the device name/manufacturer/model, and the config flow adapt automatically to your Home Assistant language setting — German, English, French, and Italian are supported, with English as the fallback for any other language.
-
-## Installation
-
-### Home Assistant Marketplace (recommended)
-
-1. Open **Settings → Marketplace** (Home Assistant 2026.11 or newer; on older versions open **HACS**), search for **"Swiss Solar Reference Price"** and download it — or use the button, which opens the integration directly in your Marketplace:
-
-   [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_solar_reference_price&category=integration)
-
-2. Restart Home Assistant.
-
-The integration is listed in the Marketplace default catalog (formerly the HACS default store), so no custom repository is needed.
-
-### Manual
-
-1. Copy the `custom_components/solar_reference_price` folder into your Home Assistant `config/custom_components/` directory.
-2. Restart Home Assistant.
-
-## Setup
-
-1. Go to **Settings → Devices & Services → Add Integration**.
-2. Search for **"Swiss Solar Reference Price (SFOE)"**.
-3. Choose how the feed-in price is worked out (quarterly reference market price, or the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)) and enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies.
-4. Done — the entities above appear immediately, and the two price parameters can be changed later either via the integration's **Configure** dialog or directly through the `number.solar_reference_price_min_price_<id>` / `number.solar_reference_price_goo_surcharge_<id>` entities (e.g. from a dashboard). Either way the feed-in price is recalculated immediately, without reloading the integration or downloading the CSV again.
 
 ## The spot rule from 2027
 
@@ -117,10 +93,82 @@ template:
           {{ ((max(feed_in_w, 0) / 1000) * price) | round(6) }}
 ```
 
+## Automations
+
+The feed-in price is a plain number, so the automation editor can use it directly. Replace `<id>` with the suffix of your own entity (see [What it provides](https://github.com/prusuino/ha_swiss_solar_reference_price#what-it-provides)).
+
+**Use the power yourself while the feed-in price is negative** (numeric state trigger):
+
+```yaml
+trigger:
+  - trigger: numeric_state
+    entity_id: sensor.solar_reference_price_feedin_price_<id>
+    below: 0
+```
+
+The price can only be negative on the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027).
+
+**Tell me when a new quarter is published** (state trigger):
+
+```yaml
+trigger:
+  - trigger: state
+    entity_id: sensor.solar_reference_price_diagnostics_quarter_<id>
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+```
+
+The sensor holds the most recent quarter the published data covers, so its state changes once a quarter.
+
+## Language
+
+Entity names, the device name/manufacturer/model, and the config flow adapt automatically to your Home Assistant language setting — German, English, French, and Italian are supported, with English as the fallback for any other language.
+
+## Installation
+
+### Home Assistant Marketplace (recommended)
+
+1. Open **Settings → Marketplace** (Home Assistant 2026.11 or newer; on older versions open **HACS**), search for **"Swiss Solar Reference Price"** and download it — or use the button, which opens the integration directly in your Marketplace:
+
+   [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_solar_reference_price&category=integration)
+
+2. Restart Home Assistant.
+
+The integration is listed in the Marketplace default catalog (formerly the HACS default store), so no custom repository is needed.
+
+### Manual
+
+1. Copy the `custom_components/solar_reference_price` folder into your Home Assistant `config/custom_components/` directory.
+2. Restart Home Assistant.
+
+## Setup
+
+1. Go to **Settings → Devices & Services → Add Integration**.
+2. Search for **"Swiss Solar Reference Price (SFOE)"**.
+3. Choose how the feed-in price is worked out (quarterly reference market price, or the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)) and enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies.
+4. Done — the entities above appear immediately, and the two price parameters can be changed later either via the integration's **Configure** dialog or directly through the `number.solar_reference_price_min_price_<id>` / `number.solar_reference_price_goo_surcharge_<id>` entities (e.g. from a dashboard). Either way the feed-in price is recalculated immediately, without reloading the integration or downloading the CSV again.
+
 ## Removal
 
 1. **Settings → Devices & services → Swiss Solar Reference Price (SFOE)**, open the entry's menu (⋮) and choose **Delete**. The entities, their history and the device go with the entry, as do the two price parameters stored in its options.
 2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/solar_reference_price` instead.
+
+## Troubleshooting
+
+- **All entities are "unavailable".** The SFOE file could not be reached or no longer has the expected format; the entities then show nothing rather than a stale value. After three failed refreshes in a row a notice appears under **Settings → Repairs**, and it disappears with the next successful refresh (see [Notes](https://github.com/prusuino/ha_swiss_solar_reference_price#notes)).
+- **The price is still the one of the last quarter.** The SFOE publishes new figures roughly 2 weeks after each quarter ends. `sensor.solar_reference_price_diagnostics_quarter_<id>` shows the most recent quarter the published data covers.
+- **The feed-in price is not what my grid operator pays.** Set the minimum price and the guarantee-of-origin surcharge to your operator's figures, in the **Configure** dialog or with the two number entities (see [Setup](https://github.com/prusuino/ha_swiss_solar_reference_price#setup)). On the spot rule small differences to the operator's settlement are possible, and an operator that pays its own feed-in tariff is not covered by it.
+- **The feed-in price is negative.** On the spot rule it can be: the sensor then shows the day-ahead spot price of the present quarter of an hour plus your surcharge (see [The spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)).
+- **The minimum price changes nothing on the spot rule.** The minimum remuneration is settled per quarter and is not in the value; the attribute `premium_chf_kwh` shows what it added in the latest published quarter.
+- **`raw_tomorrow` is empty.** Tomorrow's prices appear in the early afternoon; until then there is nothing to show.
+- **The feed-in price has no value on the spot rule.** The day-ahead prices could not be read and the ones already known have run out. The attribute `prices_until` tells how far the published prices reach.
+- **The host and path sensors are missing.** A new installation starts with these two diagnostic sensors disabled; enable them on the device page under **Settings → Devices & services**.
+- **My entity ids look different from the ones here.** Installs set up with version 1.2.0 or earlier keep the ids they already have (see [What it provides](https://github.com/prusuino/ha_swiss_solar_reference_price#what-it-provides)).
+- **Something else.** Attach the entry's **Download diagnostics** file to an [issue](https://github.com/prusuino/ha_swiss_solar_reference_price/issues).
 
 ## Quality scale
 
