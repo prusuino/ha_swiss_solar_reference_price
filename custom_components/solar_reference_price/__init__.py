@@ -16,16 +16,21 @@ PLATFORMS = ["sensor", "number"]
 
 async def async_setup_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> bool:
     coordinator = SolarReferencePriceCoordinator(hass, entry)
-    await coordinator.async_config_entry_first_refresh()
 
     # The spot prices are a second, independent source: an entry on the
-    # quarterly rule never asks for them, and one on the spot rule still
-    # loads while they cannot be read (its feed-in price then has no value).
+    # quarterly rule never asks for them, and one on the spot rule loads as
+    # long as one of the two answers. Without the spot prices the feed-in
+    # price has no value; without the SFOE file only what comes from it is
+    # unavailable.
     coordinator.remuneration = entry.options.get(CONF_REMUNERATION, REMUNERATION_QUARTERLY)
     coordinator.spot = None
     if coordinator.remuneration == REMUNERATION_SPOT:
         coordinator.spot = SpotPriceCoordinator(hass, entry)
         await coordinator.spot.async_refresh()
+    if coordinator.spot is not None and coordinator.spot.last_update_success:
+        await coordinator.async_refresh()
+    else:
+        await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

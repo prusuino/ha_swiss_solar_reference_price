@@ -6,6 +6,8 @@ from datetime import timedelta
 DOMAIN = "solar_reference_price"
 CSV_URL = "https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv"
 UPDATE_INTERVAL = timedelta(hours=6)
+# After a failed read of the SFOE file.
+RETRY_INTERVAL = timedelta(hours=1)
 
 CONF_MIN_PRICE_RP = "min_price_rp"
 CONF_GOO_SURCHARGE_RP = "goo_surcharge_rp"

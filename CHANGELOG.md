@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.2 — 2026-12-22
+
+- **Fixed: on the spot rule the feed-in price became unavailable, with today's and tomorrow's curve, when the SFOE file could not be read.** The spot price does not depend on that file. The integration also starts without it now; only the reference price and the premium wait for it.
+- After a failed read the SFOE file is asked for again after one hour instead of six. A lasting outage is therefore reported under Repairs earlier.
+
 ## 1.9.1 — 2026-12-15
 
 - **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.

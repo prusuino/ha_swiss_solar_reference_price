@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNKNOWN
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
@@ -25,6 +25,7 @@ from custom_components.solar_reference_price.const import (
     RATE_URL,
     REMUNERATION_SPOT,
     SPOT_URL,
+    UPDATE_INTERVAL,
 )
 from custom_components.solar_reference_price.diagnostics import async_get_config_entry_diagnostics
 from custom_components.solar_reference_price.spot import parse_prices, parse_rate, rate_for, step_of
@@ -194,6 +195,63 @@ async def test_without_the_spot_prices_the_entry_loads_and_has_no_feedin_price(
     await hass.async_block_till_done()
     assert hass.states.get(FEEDIN).state == "0.14991"
     assert registry.async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is None
+
+
+def without_the_sfoe_file(mock: AiohttpClientMocker) -> None:
+    mock.clear_requests()
+    mock.get(CSV_URL, status=503)
+    mock.get(SPOT_URL, json=prices("2026-12-14"))
+    mock.get(RATE_URL, text=rate_feed("2026-12-11", 0.9279))
+
+
+async def test_a_failed_read_of_the_sfoe_file_leaves_the_spot_price(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    before = hass.states.get(FEEDIN).attributes
+
+    without_the_sfoe_file(aioclient_mock)
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(REFERENCE).state == STATE_UNAVAILABLE
+    state = hass.states.get(FEEDIN)
+    assert state.state == "0.14991"
+    assert state.attributes == before  # the curves, and the premium of the quarter read before
+    assert len(state.attributes["raw_today"]) == 96
+
+
+async def test_the_spot_rule_starts_without_the_sfoe_file(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    without_the_sfoe_file(aioclient_mock)
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(REFERENCE).state == STATE_UNAVAILABLE
+    state = hass.states.get(FEEDIN)
+    assert state.state == "0.14991" and len(state.attributes["raw_today"]) == 96
+    for key in ("reference_price_chf_kwh", "premium_quarter", "premium_chf_kwh"):
+        assert state.attributes[key] is None
+
+    # the file is asked for again after an hour, not after six
+    serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
+    await travel(hass, zurich, "2026-12-14 11:08:00+01:00")
+    assert hass.states.get(REFERENCE).state == "4.83"
+    assert hass.states.get(FEEDIN).attributes["premium_quarter"] == "Q2 2026"
+    assert entry.runtime_data.update_interval == UPDATE_INTERVAL
+
+
+async def test_the_spot_rule_without_any_source_is_tried_again(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    aioclient_mock.get(CSV_URL, status=503)
+    aioclient_mock.get(SPOT_URL, status=503)
+    aioclient_mock.get(RATE_URL, status=503)
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
 
 
 async def test_prices_already_read_keep_applying_while_the_source_is_down(

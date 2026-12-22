@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import CSV_URL, DOMAIN, UPDATE_INTERVAL
+from .const import CSV_URL, DOMAIN, RETRY_INTERVAL, UPDATE_INTERVAL
 
 from .issues import IssueReporter
 
@@ -36,6 +36,13 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
         self.spot = None
 
     async def _async_update_data(self) -> dict:
+        # After a failed read the next one comes sooner than the usual six hours.
+        self.update_interval = RETRY_INTERVAL
+        data = await self._async_read()
+        self.update_interval = UPDATE_INTERVAL
+        return data
+
+    async def _async_read(self) -> dict:
         session = async_get_clientsession(self.hass)
         try:
             async with session.get(CSV_URL, timeout=25) as resp:

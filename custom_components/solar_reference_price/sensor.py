@@ -134,6 +134,12 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
     def _async_spot_changed(self, _now=None) -> None:
         self.async_write_ha_state()
 
+    @property
+    def available(self) -> bool:
+        # On the spot rule the price does not come from the SFOE file: a
+        # failed read of it only leaves the premium attributes as they were.
+        return self._spot is not None or super().available
+
     def _min_price_rp(self) -> float:
         return self._entry.options.get(CONF_MIN_PRICE_RP, DEFAULT_MIN_PRICE_RP)
 
@@ -142,22 +148,22 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
 
     @property
     def native_value(self):
-        data = self.coordinator.data
-        if not data:
-            return None
         if self._spot is not None:
             spot = self._spot.chf_kwh_at(dt_util.now())
             return round(spot["chf_kwh"] + self._goo_surcharge_rp() / 100, 5) if spot else None
+        data = self.coordinator.data
+        if not data:
+            return None
         price_rp = max(data["rp_kwh"], self._min_price_rp()) + self._goo_surcharge_rp()
         return round(price_rp / 100, 4)
 
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data
-        if not data:
+        if not data and self._spot is None:
             return {}
         attributes = {
-            "reference_price_chf_kwh": data["chf_kwh"],
+            "reference_price_chf_kwh": data["chf_kwh"] if data else None,
             "min_price_chf_kwh": round(self._min_price_rp() / 100, 4),
             "goo_surcharge_chf_kwh": round(self._goo_surcharge_rp() / 100, 4),
         }
@@ -177,8 +183,8 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
             "exchange_rate_date": spot["rate_date"] if spot else None,
             # What the minimum remuneration added per kWh in the latest
             # published quarter; the present quarter's is not known yet.
-            "premium_quarter": data["quarter"],
-            "premium_chf_kwh": round(max(self._min_price_rp() - data["rp_kwh"], 0) / 100, 4),
+            "premium_quarter": data["quarter"] if data else None,
+            "premium_chf_kwh": round(max(self._min_price_rp() - data["rp_kwh"], 0) / 100, 4) if data else None,
             "prices_until": (tomorrow or today)[-1]["end"] if (tomorrow or today) else None,
             "raw_today": today,
             "raw_tomorrow": tomorrow,

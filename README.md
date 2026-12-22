@@ -20,7 +20,7 @@ A Home Assistant custom integration that tracks the Swiss **reference market pri
 - **Ready for the spot rule from 2027**: the day-ahead spot price of the quarter-hour, with the price curve for today and tomorrow
 - **The official quarterly price**: the SFOE reference market price for photovoltaics in Rp/kWh, with the quarter it belongs to
 - **Two numbers to match your grid operator**: minimum price and guarantee-of-origin surcharge, changeable at any time
-- **Looks after itself**: the source is checked every 6 hours, with diagnostic sensors and a repair notice
+- **Looks after itself**: the source is checked every 6 hours (hourly after a failed read), with diagnostic sensors and a repair notice
 - **Stable entity ids**: the same in every Home Assistant language
 
 ![Example dashboard with the reference market price, the computed feed-in price, the two adjustable numbers and the quarterly history](docs/dashboard.png)
@@ -50,7 +50,7 @@ The four diagnostic sensors carry the *diagnostic* entity category: Home Assista
 
 The integration suggests these object ids itself when an entity is first created, so they do not depend on your Home Assistant language — only the displayed names are localized. `<id>` stands for the last four characters of the config entry's id, in lower case (for example `sensor.solar_reference_price_feedin_price_7f3a`); it keeps each id tied to the config entry it belongs to. Installs set up with version 1.2.0 or earlier keep the ids they already have — the unsuffixed form (`sensor.solar_reference_price`, `sensor.solar_reference_price_feedin_price`, …) or, from version 1.1.1 and earlier, `sensor.feedin_price`, `number.min_price` and `number.goo_surcharge`: Home Assistant applies a suggested id only on first creation. Rename them in the entity settings if you want a different form.
 
-Data is fetched from `https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv` (the SFOE's official Open Government Data source) every 6 hours. The SFOE publishes new figures roughly 2 weeks after each quarter ends, so 6-hourly polling is more than sufficient — it exists to promptly reflect the new quarter's price once published, not to catch faster changes.
+Data is fetched from `https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv` (the SFOE's official Open Government Data source) every 6 hours, and again after an hour when a read has failed. The SFOE publishes new figures roughly 2 weeks after each quarter ends, so 6-hourly polling is more than sufficient — it exists to promptly reflect the new quarter's price once published, not to catch faster changes.
 
 ## The spot rule from 2027
 
@@ -159,7 +159,7 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 
 ## Troubleshooting
 
-- **All entities are "unavailable".** The SFOE file could not be reached or no longer has the expected format; the entities then show nothing rather than a stale value. After three failed refreshes in a row a notice appears under **Settings → Repairs**, and it disappears with the next successful refresh (see [Notes](https://github.com/prusuino/ha_swiss_solar_reference_price#notes)).
+- **All entities are "unavailable".** The SFOE file could not be reached or no longer has the expected format; the entities then show nothing rather than a stale value. On the spot rule the feed-in price does not depend on that file and goes on. After three failed refreshes in a row a notice appears under **Settings → Repairs**, and it disappears with the next successful refresh (see [Notes](https://github.com/prusuino/ha_swiss_solar_reference_price#notes)).
 - **The price is still the one of the last quarter.** The SFOE publishes new figures roughly 2 weeks after each quarter ends. `sensor.solar_reference_price_diagnostics_quarter_<id>` shows the most recent quarter the published data covers.
 - **The feed-in price is not what my grid operator pays.** Set the minimum price and the guarantee-of-origin surcharge to your operator's figures, in the **Configure** dialog or with the two number entities (see [Setup](https://github.com/prusuino/ha_swiss_solar_reference_price#setup)). On the spot rule small differences to the operator's settlement are possible, and an operator that pays its own feed-in tariff is not covered by it.
 - **The feed-in price is negative.** On the spot rule it can be: the sensor then shows the day-ahead spot price of the present quarter of an hour plus your surcharge (see [The spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)).
@@ -178,7 +178,7 @@ The integration declares **Gold** on the [Home Assistant integration quality sca
 
 - **Repairs.** When the SFOE data file could not be downloaded or read for three refreshes in a row, a notice appears under **Settings → Repairs**; it disappears on its own with the next successful refresh.
 - Only one instance of this integration can be configured (there is only one Swiss reference market price).
-- If the SFOE data source is unreachable or the CSV format changes, `sensor.solar_reference_price_<id>`, `sensor.solar_reference_price_feedin_price_<id>` and the diagnostic sensors become `unavailable` rather than reporting a stale or incorrect value.
+- If the SFOE data source is unreachable or the CSV format changes, `sensor.solar_reference_price_<id>`, `sensor.solar_reference_price_feedin_price_<id>` and the diagnostic sensors become `unavailable` rather than reporting a stale or incorrect value. On the spot rule the feed-in price keeps following the spot prices, `raw_today` and `raw_tomorrow` included; only `reference_price_chf_kwh`, `premium_quarter` and `premium_chf_kwh` wait for the file (they keep the last figures read, and are empty after a restart).
 - This integration is unofficial and not affiliated with the SFOE. It only reads their published Open Data.
 - **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
 

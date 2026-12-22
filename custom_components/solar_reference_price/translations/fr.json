@@ -30,11 +30,11 @@
   "issues": {
     "unreachable": {
       "title": "Swiss Solar Reference Price : service injoignable",
-      "description": "Le service à l'adresse {host} n'a pas répondu lors de plusieurs actualisations consécutives. Vérifie ta connexion internet ; si elle fonctionne, le service lui-même est en panne. Les entités restent indisponibles jusque-là et se rétablissent d'elles-mêmes ; cet avis disparaît à la prochaine actualisation réussie."
+      "description": "Le service à l'adresse {host} n'a pas répondu lors de plusieurs actualisations consécutives. Vérifie ta connexion internet ; si elle fonctionne, le service lui-même est en panne. Les entités restent indisponibles jusque-là et se rétablissent d'elles-mêmes ; cet avis disparaît à la prochaine actualisation réussie. Avec la règle du prix spot, le prix de reprise continue de fonctionner."
     },
     "unreadable": {
       "title": "Swiss Solar Reference Price : fichier de données illisible",
-      "description": "Le fichier de l'OFEN à l'adresse {host} a été téléchargé mais n'a pu être lu lors de plusieurs actualisations consécutives ; son format a probablement changé. Les capteurs de prix restent indisponibles jusqu'à la mise à jour de l'intégration. Merci de le signaler dans le suivi des problèmes de l'intégration."
+      "description": "Le fichier de l'OFEN à l'adresse {host} a été téléchargé mais n'a pu être lu lors de plusieurs actualisations consécutives ; son format a probablement changé. Les capteurs de prix restent indisponibles jusqu'à la mise à jour de l'intégration. Avec la règle du prix spot, le prix de reprise continue de fonctionner. Merci de le signaler dans le suivi des problèmes de l'intégration."
     },
     "spot_unreachable": {
       "title": "Swiss Solar Reference Price: prix spot inaccessibles",
