@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.3 — 2026-12-24
+
+- **Quality scale: Platinum.** The whole code is typed and checked by mypy in strict mode on every push (the last open rule, `strict-typing`). Nothing changes in what the integration does: entities, ids, attributes and settings are as before.
+
 ## 1.9.2 — 2026-12-22
 
 - **Fixed: on the spot rule the feed-in price became unavailable, with today's and tomorrow's curve, when the SFOE file could not be read.** The spot price does not depend on that file. The integration also starts without it now; only the reference price and the premium wait for it.

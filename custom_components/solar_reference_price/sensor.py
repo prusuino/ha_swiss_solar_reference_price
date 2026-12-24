@@ -8,13 +8,15 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
@@ -71,12 +73,12 @@ class ReferenceMarketPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinato
         self.entity_id = f"sensor.solar_reference_price_{entry_suffix(entry)}"
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         data = self.coordinator.data
         return data["rp_kwh"] if data else None
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data
         if not data:
             return {}
@@ -131,7 +133,7 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         )
 
     @callback
-    def _async_spot_changed(self, _now=None) -> None:
+    def _async_spot_changed(self, _now: datetime | None = None) -> None:
         self.async_write_ha_state()
 
     @property
@@ -141,13 +143,15 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         return self._spot is not None or super().available
 
     def _min_price_rp(self) -> float:
-        return self._entry.options.get(CONF_MIN_PRICE_RP, DEFAULT_MIN_PRICE_RP)
+        result: float = self._entry.options.get(CONF_MIN_PRICE_RP, DEFAULT_MIN_PRICE_RP)
+        return result
 
     def _goo_surcharge_rp(self) -> float:
-        return self._entry.options.get(CONF_GOO_SURCHARGE_RP, DEFAULT_GOO_SURCHARGE_RP)
+        result: float = self._entry.options.get(CONF_GOO_SURCHARGE_RP, DEFAULT_GOO_SURCHARGE_RP)
+        return result
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         if self._spot is not None:
             spot = self._spot.chf_kwh_at(dt_util.now())
             return round(spot["chf_kwh"] + self._goo_surcharge_rp() / 100, 5) if spot else None
@@ -155,10 +159,11 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         if not data:
             return None
         price_rp = max(data["rp_kwh"], self._min_price_rp()) + self._goo_surcharge_rp()
-        return round(price_rp / 100, 4)
+        result: StateType = round(price_rp / 100, 4)
+        return result
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data
         if not data and self._spot is None:
             return {}
@@ -221,15 +226,15 @@ class DiagnosticHostSensor(_DiagnosticSensorBase):
 
     _attr_entity_registry_enabled_default = False
 
-    def __init__(self, hass, coordinator, entry):
+    def __init__(self, hass: HomeAssistant, coordinator: Any, entry: ConfigEntry):
         super().__init__(hass, coordinator, entry, "host")
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return urlsplit(CSV_URL).netloc
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         return {"csv_url": CSV_URL}
 
 
@@ -240,11 +245,11 @@ class DiagnosticPathSensor(_DiagnosticSensorBase):
 
     _attr_entity_registry_enabled_default = False
 
-    def __init__(self, hass, coordinator, entry):
+    def __init__(self, hass: HomeAssistant, coordinator: Any, entry: ConfigEntry):
         super().__init__(hass, coordinator, entry, "path")
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return urlsplit(CSV_URL).path
 
 
@@ -252,15 +257,15 @@ class DiagnosticQuarterSensor(_DiagnosticSensorBase):
     """The most recent quarter the published data covers (e.g. "Q2 2026") —
     the data's own validity period, so a stale source becomes visible."""
 
-    def __init__(self, hass, coordinator, entry):
+    def __init__(self, hass: HomeAssistant, coordinator: Any, entry: ConfigEntry):
         super().__init__(hass, coordinator, entry, "quarter")
 
     @property
-    def native_value(self):
+    def native_value(self) -> StateType:
         return (self.coordinator.data or {}).get("quarter")
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         quarters_total = (self.coordinator.data or {}).get("quarters_total")
         return {"quarters_in_dataset": quarters_total} if quarters_total else {}
 
@@ -270,10 +275,10 @@ class DiagnosticLastCheckedSensor(_DiagnosticSensorBase):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, hass, coordinator, entry):
+    def __init__(self, hass: HomeAssistant, coordinator: Any, entry: ConfigEntry):
         super().__init__(hass, coordinator, entry, "last_checked")
 
     @property
-    def native_value(self):
+    def native_value(self) -> datetime | None:
         last_checked = (self.coordinator.data or {}).get("last_checked")
         return dt_util.parse_datetime(last_checked) if last_checked else None

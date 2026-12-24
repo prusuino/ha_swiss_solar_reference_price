@@ -23,6 +23,9 @@ from __future__ import annotations
 import logging
 import re
 from datetime import date, datetime, timedelta
+from typing import Any
+
+from aiohttp import ClientTimeout
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -47,7 +50,7 @@ RATE_RETRY = timedelta(hours=3)
 _RATE = re.compile(r"1 EUR = (\d+(?:\.\d+)?) CHF[^<]*?(\d{4}-\d{2}-\d{2})T")
 
 
-def parse_prices(payload: dict) -> dict[int, float]:
+def parse_prices(payload: dict[str, Any]) -> dict[int, float]:
     """The answer of the price interface as {start of the stretch in unix
     seconds: EUR/MWh}. Stretches without a price are left out."""
     seconds, prices = payload["unix_seconds"], payload["price"]
@@ -82,7 +85,7 @@ def rate_for(rates: dict[str, float], day: date) -> tuple[str, float] | None:
     return key, rates[key]
 
 
-class SpotPriceCoordinator(DataUpdateCoordinator[dict]):
+class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Keeps the day-ahead prices of today and tomorrow and the EUR rate."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -111,13 +114,13 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict]):
             return False
         return self._rate_asked is None or now - self._rate_asked >= RATE_RETRY
 
-    async def _async_get(self, url: str, params: dict | None = None):
+    async def _async_get(self, url: str, params: dict[str, Any] | None = None) -> Any:
         session = async_get_clientsession(self.hass)
-        async with session.get(url, params=params, timeout=25) as resp:
+        async with session.get(url, params=params, timeout=ClientTimeout(total=25)) as resp:
             resp.raise_for_status()
             return await (resp.json(content_type=None) if params is not None else resp.text())
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         now = dt_util.now()
         if self._prices_due(now):
             today = now.date()
@@ -163,7 +166,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict]):
             "last_checked": dt_util.utcnow().isoformat(),
         }
 
-    def chf_kwh_at(self, moment: datetime) -> dict | None:
+    def chf_kwh_at(self, moment: datetime) -> dict[str, Any] | None:
         """The price of the stretch `moment` falls into: `chf_kwh`,
         `eur_mwh`, the `rate` used and the day it is from (`rate_date`).
         None where no price or no rate is known."""
@@ -185,7 +188,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict]):
             "end": dt_util.as_local(dt_util.utc_from_timestamp(start + step)),
         }
 
-    def curve(self, day: date, surcharge_chf_kwh: float) -> list[dict]:
+    def curve(self, day: date, surcharge_chf_kwh: float) -> list[dict[str, Any]]:
         """The prices of a day, surcharge included: one entry per stretch
         with `start`, `end` (local ISO times) and `value` in CHF/kWh."""
         data = self.data

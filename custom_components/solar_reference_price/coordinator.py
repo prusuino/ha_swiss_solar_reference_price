@@ -4,6 +4,9 @@ from __future__ import annotations
 import csv
 import io
 import logging
+from typing import TYPE_CHECKING, Any
+
+from aiohttp import ClientTimeout
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -15,10 +18,13 @@ from .const import CSV_URL, DOMAIN, RETRY_INTERVAL, UPDATE_INTERVAL
 
 from .issues import IssueReporter
 
+if TYPE_CHECKING:
+    from .spot import SpotPriceCoordinator
+
 _LOGGER = logging.getLogger(__name__)
 
 
-class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
+class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches the quarterly reference market prices published by the SFOE."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -33,19 +39,19 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict]):
         # Set by the entry setup: the remuneration rule the entry was loaded
         # with, and the spot prices where that rule needs them.
         self.remuneration: str | None = None
-        self.spot = None
+        self.spot: SpotPriceCoordinator | None = None
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         # After a failed read the next one comes sooner than the usual six hours.
         self.update_interval = RETRY_INTERVAL
         data = await self._async_read()
         self.update_interval = UPDATE_INTERVAL
         return data
 
-    async def _async_read(self) -> dict:
+    async def _async_read(self) -> dict[str, Any]:
         session = async_get_clientsession(self.hass)
         try:
-            async with session.get(CSV_URL, timeout=25) as resp:
+            async with session.get(CSV_URL, timeout=ClientTimeout(total=25)) as resp:
                 resp.raise_for_status()
                 text = await resp.text()
         except Exception as err:

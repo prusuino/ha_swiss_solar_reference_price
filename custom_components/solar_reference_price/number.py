@@ -52,7 +52,8 @@ class _OptionNumber(NumberEntity):
 
     @property
     def native_value(self) -> float:
-        return self._entry.options.get(self._option_key, self._default)
+        result: float = self._entry.options.get(self._option_key, self._default)
+        return result
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
