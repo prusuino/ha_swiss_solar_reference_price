@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.4 — 2026-12-24
+
+- **The spot prices survive a restart** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), reported by @jjhomesun). The prices and EUR rates already read are now stored. If Energy-Charts is down when Home Assistant starts, the feed-in price and its curve go on with them, at the latest until the end of the last day they cover. A restart also no longer asks for prices that are already known.
+- The EUR rate is read even while the prices cannot be.
+- If Energy-Charts refuses the request with today's and tomorrow's date, it is asked once more without dates.
+- Only installations on the spot rule are affected. While the source stays down for longer than the stored prices reach, the feed-in price still has no value.
+
 ## 1.9.3 — 2026-12-24
 
 - **Quality scale: Platinum.** The whole code is typed and checked by mypy in strict mode on every push (the last open rule, `strict-typing`). Nothing changes in what the integration does: entities, ids, attributes and settings are as before.

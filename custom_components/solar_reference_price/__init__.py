@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
 from .coordinator import SolarReferencePriceCoordinator
-from .spot import SpotPriceCoordinator
+from .spot import SpotPriceCoordinator, spot_store
 from .issues import async_clear_entry_issues
 
 type SolarReferencePriceConfigEntry = ConfigEntry[SolarReferencePriceCoordinator]
@@ -26,6 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SolarReferencePriceConfi
     coordinator.spot = None
     if coordinator.remuneration == REMUNERATION_SPOT:
         coordinator.spot = SpotPriceCoordinator(hass, entry)
+        await coordinator.spot.async_restore()
         await coordinator.spot.async_refresh()
     if coordinator.spot is not None and coordinator.spot.last_update_success:
         await coordinator.async_refresh()
@@ -60,3 +61,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: SolarReferencePriceConf
     if unloaded:
         async_clear_entry_issues(hass, entry.entry_id)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> None:
+    """Delete what the entry stored (the spot prices and rates)."""
+    await spot_store(hass, entry.entry_id).async_remove()

@@ -188,7 +188,7 @@ async def test_without_the_spot_prices_the_entry_loads_and_has_no_feedin_price(
     await entry.runtime_data.spot.async_refresh()
     await entry.runtime_data.spot.async_refresh()
     assert registry.async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is not None
-    assert registry.async_get_issue(DOMAIN, f"rate_unreachable_{entry.entry_id}") is None  # asked once, then after three hours
+    assert registry.async_get_issue(DOMAIN, f"rate_unreachable_{entry.entry_id}") is not None  # asked for on its own
 
     serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
     await entry.runtime_data.spot.async_refresh()
@@ -263,6 +263,77 @@ async def test_prices_already_read_keep_applying_while_the_source_is_down(
     await travel(hass, zurich, "2026-12-14 13:09:00+01:00")
     assert hass.states.get(FEEDIN).state == "0.16104"  # 152 EUR/MWh at Friday's rate
     assert hass.states.get(FEEDIN).attributes["raw_tomorrow"] == []
+
+
+async def test_the_prices_and_the_rate_survive_a_restart(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, hass_storage
+) -> None:
+    serve(aioclient_mock, spot=prices("2026-12-14", "2026-12-15"), rate=rate_feed("2026-12-14", 0.93))
+    entry = spot_entry(hass)
+    zurich.move_to("2026-12-14 14:00:00+01:00")
+    await setup(hass, entry)
+    before = hass.states.get(FEEDIN)
+
+    # both sources are down at the restart: nothing is missing, and nothing is asked for
+    serve(aioclient_mock)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    after = hass.states.get(FEEDIN)
+    assert (after.state, after.attributes) == (before.state, before.attributes)
+    assert len(after.attributes["raw_tomorrow"]) == 96
+    assert (asked(aioclient_mock, SPOT_URL), asked(aioclient_mock, RATE_URL)) == (0, 0)
+
+    # the next day the restart still finds that day's prices, and drops yesterday's
+    zurich.move_to("2026-12-15 08:00:00+01:00")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(FEEDIN).attributes["spot_price_eur_mwh"] == 132.0
+    assert len(entry.runtime_data.spot.data["prices"]) == 96
+
+    # once they have run out there is no price; an old one is never shown
+    zurich.move_to("2026-12-16 08:00:00+01:00")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(FEEDIN).state == STATE_UNKNOWN
+    assert hass.states.get(FEEDIN).attributes["raw_today"] == []
+
+    key = f"{DOMAIN}.spot_{entry.entry_id}"
+    assert key in hass_storage
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert key not in hass_storage
+
+
+async def test_a_damaged_store_is_ignored(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, hass_storage
+) -> None:
+    entry = spot_entry(hass)
+    key = f"{DOMAIN}.spot_{entry.entry_id}"
+    hass_storage[key] = {"version": 1, "key": key, "data": {"prices": {"x": "y"}, "rates": {}}}
+    serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
+    await setup(hass, entry)
+    assert hass.states.get(FEEDIN).state == "0.14991"
+
+
+async def test_the_rate_is_read_while_the_prices_cannot_be(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, hass_storage
+) -> None:
+    serve(aioclient_mock, rate=rate_feed("2026-12-11", 0.9279))
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    assert hass.states.get(FEEDIN).state == STATE_UNKNOWN
+    assert hass_storage[f"{DOMAIN}.spot_{entry.entry_id}"]["data"]["rates"] == {"2026-12-11": 0.9279}
+
+
+async def test_a_refused_request_with_dates_is_tried_without(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    aioclient_mock.get(CSV_URL, text=CSV)
+    aioclient_mock.get(RATE_URL, text=rate_feed("2026-12-11", 0.9279))
+    aioclient_mock.get(SPOT_URL, params={"bzn": "CH", "start": "2026-12-14", "end": "2026-12-15"}, status=503)
+    aioclient_mock.get(SPOT_URL, params={"bzn": "CH"}, json=prices("2026-12-14"))
+    await setup(hass, spot_entry(hass))
+    assert hass.states.get(FEEDIN).state == "0.14991"
+    assert asked(aioclient_mock, SPOT_URL) == 2
 
 
 async def test_an_entry_on_the_quarterly_rule_never_asks_for_spot_prices(

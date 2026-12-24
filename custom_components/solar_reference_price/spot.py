@@ -16,7 +16,8 @@ Two sources are read for it, both without an account:
 
 Both are asked sparingly: the prices once for today and, from the early
 afternoon, until tomorrow's are published; the rate a few times a day
-until the one of the day is there.
+until the one of the day is there. What was read is stored, so a restart
+neither loses it nor asks for it again.
 """
 from __future__ import annotations
 
@@ -25,11 +26,12 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from aiohttp import ClientTimeout
+from aiohttp import ClientResponseError, ClientTimeout
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -85,6 +87,11 @@ def rate_for(rates: dict[str, float], day: date) -> tuple[str, float] | None:
     return key, rates[key]
 
 
+def spot_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Where an entry keeps the prices and rates over a restart."""
+    return Store(hass, 1, f"{DOMAIN}.spot_{entry_id}")
+
+
 class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Keeps the day-ahead prices of today and tomorrow and the EUR rate."""
 
@@ -93,6 +100,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass, _LOGGER, config_entry=entry, name=f"{DOMAIN}_spot", update_interval=timedelta(hours=1)
         )
         self.issues = IssueReporter(hass, entry.entry_id)
+        self._store = spot_store(hass, entry.entry_id)
         self._prices: dict[int, float] = {}
         self._rates: dict[str, float] = {}
         self._rate_asked: datetime | None = None
@@ -120,32 +128,47 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             resp.raise_for_status()
             return await (resp.json(content_type=None) if params is not None else resp.text())
 
+    async def async_restore(self) -> None:
+        """Take over what was read before the restart, as far as it still applies."""
+        try:
+            stored = await self._store.async_load()
+            if not stored:
+                return
+            prices = {int(start): float(price) for start, price in stored["prices"].items()}
+            rates = {date.fromisoformat(day).isoformat(): float(rate) for day, rate in stored["rates"].items()}
+        except Exception as err:
+            _LOGGER.warning("Stored spot prices not usable, reading them again: %s", err)
+            return
+        self._prices = self._current(prices)
+        self._rates = rates
+
+    @staticmethod
+    def _current(prices: dict[int, float]) -> dict[int, float]:
+        """The prices from today on; yesterday's are no longer needed."""
+        keep_from = int(dt_util.start_of_local_day().timestamp())
+        return {start: price for start, price in prices.items() if start >= keep_from}
+
+    async def _async_read_prices(self, today: date) -> dict[int, float]:
+        """The prices of today and tomorrow. Where the source refuses the
+        request with the two dates, it is asked once more without them: it
+        then answers with the present day."""
+        try:
+            payload = await self._async_get(
+                SPOT_URL,
+                {"bzn": "CH", "start": today.isoformat(), "end": (today + timedelta(days=1)).isoformat()},
+            )
+        except ClientResponseError as err:
+            try:
+                payload = await self._async_get(SPOT_URL, {"bzn": "CH"})
+            except Exception:
+                raise err from None
+        return parse_prices(payload)
+
     async def _async_update_data(self) -> dict[str, Any]:
         now = dt_util.now()
-        if self._prices_due(now):
-            today = now.date()
-            try:
-                payload = await self._async_get(
-                    SPOT_URL,
-                    {"bzn": "CH", "start": today.isoformat(), "end": (today + timedelta(days=1)).isoformat()},
-                )
-                fresh = parse_prices(payload)
-            except Exception as err:
-                self.issues.failure("spot_unreachable", {"host": "api.energy-charts.info"})
-                if not self._prices:
-                    raise UpdateFailed(
-                        f"Day-ahead prices could not be read: {err}",
-                        translation_domain=DOMAIN,
-                        translation_key="spot_unreachable",
-                        translation_placeholders={"error": str(err)},
-                    ) from err
-                _LOGGER.debug("Day-ahead prices could not be read, keeping the ones already known: %s", err)
-            else:
-                self.issues.clear("spot_unreachable")
-                # Yesterday's prices are no longer needed.
-                keep_from = int(dt_util.start_of_local_day(now).timestamp())
-                self._prices = {start: price for start, price in {**self._prices, **fresh}.items() if start >= keep_from}
+        changed = False
 
+        # The rate first: it does not depend on whether the prices can be read.
         if self._rate_due(now):
             self._rate_asked = now
             try:
@@ -155,9 +178,34 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("The EUR rate could not be read: %s", err)
             else:
                 self.issues.clear("rate_unreachable")
+                changed = self._rates.get(day) != rate
                 self._rates[day] = rate
                 for old in sorted(self._rates)[:-7]:
                     del self._rates[old]
+
+        failed: Exception | None = None
+        if self._prices_due(now):
+            try:
+                fresh = await self._async_read_prices(now.date())
+            except Exception as err:
+                failed = err
+                self.issues.failure("spot_unreachable", {"host": "api.energy-charts.info"})
+                _LOGGER.debug("Day-ahead prices could not be read, keeping the ones already known: %s", err)
+            else:
+                self.issues.clear("spot_unreachable")
+                merged = self._current({**self._prices, **fresh})
+                changed = changed or merged != self._prices
+                self._prices = merged
+
+        if changed:
+            await self._store.async_save({"prices": self._prices, "rates": self._rates})
+        if failed is not None and not self._prices:
+            raise UpdateFailed(
+                f"Day-ahead prices could not be read: {failed}",
+                translation_domain=DOMAIN,
+                translation_key="spot_unreachable",
+                translation_placeholders={"error": str(failed)},
+            ) from failed
 
         return {
             "prices": dict(sorted(self._prices.items())),
