@@ -21,7 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
 
 REDACTED = "**REDACTED**"
-TO_REDACT = {"address", "lat", "latitude", "lon", "longitude"}
+TO_REDACT = {"address", "entsoe_token", "lat", "latitude", "lon", "longitude"}
 MAX_ITEMS = 25
 MAX_TEXT = 300
 

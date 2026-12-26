@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.0 — 2026-12-27
+
+- **New: an optional second source for the spot prices** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), suggested by @roberto-bonuccelli). With your own token, the day-ahead prices come from the ENTSO-E Transparency Platform while Energy-Charts cannot be read. Enter it as *ENTSO-E token* in the setup or **Configure** dialog. Only the days still missing are read from there; currency conversion, negative prices, the quarter-hour curve and all attributes stay as they are.
+- The new attribute `price_source` of the feed-in price sensor tells where today's prices are from.
+- Not tried with a real token yet: the reading follows the published format, but which resolution ENTSO-E has for Switzerland is still to be confirmed. Reports are welcome in [#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3).
+- **Nothing changes without a token**, and nothing on the quarterly rule.
+
 ## 1.9.4 — 2026-12-24
 
 - **The spot prices survive a restart** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), reported by @jjhomesun). The prices and EUR rates already read are now stored. If Energy-Charts is down when Home Assistant starts, the feed-in price and its curve go on with them, at the latest until the end of the last day they cover. A restart also no longer asks for prices that are already known.

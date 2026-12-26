@@ -22,7 +22,16 @@ REMUNERATION_SPOT = "spot"
 
 SPOT_URL = "https://api.energy-charts.info/price"
 RATE_URL = "https://www.snb.ch/public/rss/en/exchangeRates"
-SPOT_ATTRIBUTION = "Day-ahead prices: Energy-Charts.info (Fraunhofer ISE), CC BY 4.0. EUR rate: Swiss National Bank"
+# An optional second source for the spot prices, with the user's own token.
+CONF_ENTSOE_TOKEN = "entsoe_token"
+ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
+
+SOURCE_ENERGY_CHARTS = "Energy-Charts"
+SOURCE_ENTSOE = "ENTSO-E"
+SOURCE_CREDITS = {
+    SOURCE_ENERGY_CHARTS: "Energy-Charts.info (Fraunhofer ISE), CC BY 4.0",
+    SOURCE_ENTSOE: "ENTSO-E Transparency Platform",
+}
 
 DEFAULT_MIN_PRICE_RP = 6.0
 DEFAULT_GOO_SURCHARGE_RP = 2.0

@@ -52,7 +52,9 @@ rules:
     comment: PARALLEL_UPDATES = 0 on both platforms; the sensors only read their coordinator, the numbers only store an option.
   reauthentication-flow:
     status: exempt
-    comment: The open data needs no credentials.
+    comment: >-
+      The open data needs no credentials. The ENTSO-E token is an optional extra for a second source; a refused one
+      is reported under Repairs and replaced in the Configure dialog, and the entry goes on without it.
   test-coverage:
     status: done
     comment: Above 95 % of statements and branches; the test workflow fails below that.

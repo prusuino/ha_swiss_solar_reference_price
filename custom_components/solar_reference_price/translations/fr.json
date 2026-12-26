@@ -7,9 +7,16 @@
         "data": {
           "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
-          "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)"
+          "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)",
+          "entsoe_token": "Jeton ENTSO-E (facultatif)"
+        },
+        "data_description": {
+          "entsoe_token": "Utilisé uniquement avec la règle du prix spot : lorsque Energy-Charts ne peut pas être lu, les prix proviennent de la plateforme de transparence ENTSO-E grâce à ce jeton. Tu l'obtiens gratuitement avec un compte sur cette plateforme. Laisse le champ vide pour t'en passer."
         }
       }
+    },
+    "error": {
+      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou laisse le champ vide."
     },
     "abort": {
       "single_instance_allowed": "Une seule instance de cette intégration peut être configurée."
@@ -22,9 +29,16 @@
         "data": {
           "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
-          "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)"
+          "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)",
+          "entsoe_token": "Jeton ENTSO-E (facultatif)"
+        },
+        "data_description": {
+          "entsoe_token": "Utilisé uniquement avec la règle du prix spot : lorsque Energy-Charts ne peut pas être lu, les prix proviennent de la plateforme de transparence ENTSO-E grâce à ce jeton. Tu l'obtiens gratuitement avec un compte sur cette plateforme. Laisse le champ vide pour t'en passer."
         }
       }
+    },
+    "error": {
+      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou laisse le champ vide."
     }
   },
   "issues": {
@@ -43,6 +57,10 @@
     "rate_unreachable": {
       "title": "Swiss Solar Reference Price: taux de change inaccessible",
       "description": "Le taux EUR chez {host} n'a pas pu être lu plusieurs fois de suite. Le dernier taux connu reste utilisé, le prix de reprise peut donc différer légèrement; cet avis disparaît à la prochaine lecture réussie."
+    },
+    "entsoe_token_refused": {
+      "title": "Swiss Solar Reference Price : jeton ENTSO-E refusé",
+      "description": "{host} refuse le jeton saisi pour la deuxième source de prix. Saisis-en un nouveau dans la boîte de dialogue « Configurer » ou vide le champ. D'ici là, seul Energy-Charts est utilisé."
     }
   },
   "entity": {

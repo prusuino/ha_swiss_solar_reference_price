@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
+from .const import CONF_ENTSOE_TOKEN, CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
 from .coordinator import SolarReferencePriceCoordinator
 from .spot import SpotPriceCoordinator, spot_store
 from .issues import async_clear_entry_issues
@@ -47,10 +47,14 @@ async def _async_update_listener(hass: HomeAssistant, entry: SolarReferencePrice
     reads them on every state write, so notifying the coordinator's
     listeners is all it takes. The CSV data is not affected by an option
     change, so nothing is downloaded again either. Only a change of the
-    remuneration rule needs a reload: it adds or drops the spot prices.
+    remuneration rule needs a reload: it adds or drops the spot prices. So
+    does a new ENTSO-E token on the spot rule, to be tried at once.
     """
     coordinator = entry.runtime_data
     if entry.options.get(CONF_REMUNERATION, REMUNERATION_QUARTERLY) != coordinator.remuneration:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
+    if coordinator.spot is not None and entry.options.get(CONF_ENTSOE_TOKEN) != coordinator.spot.entsoe_token:
         hass.config_entries.async_schedule_reload(entry.entry_id)
         return
     coordinator.async_update_listeners()

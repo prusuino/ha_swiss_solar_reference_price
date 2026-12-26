@@ -28,7 +28,6 @@ from .const import (
     DEFAULT_MIN_PRICE_RP,
     DOMAIN,
     REMUNERATION_SPOT,
-    SPOT_ATTRIBUTION,
 )
 from .coordinator import SolarReferencePriceCoordinator
 from .device import device_info as _device_info, entry_suffix
@@ -119,8 +118,10 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
         self._attr_device_info = _device_info(hass, entry)
         self.entity_id = f"sensor.solar_reference_price_feedin_price_{entry_suffix(entry)}"
         self._spot = coordinator.spot if coordinator.remuneration == REMUNERATION_SPOT else None
-        if self._spot is not None:
-            self._attr_attribution = SPOT_ATTRIBUTION
+
+    @property
+    def attribution(self) -> str | None:
+        return self._spot.attribution if self._spot is not None else None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -186,6 +187,7 @@ class FeedInPriceSensor(CoordinatorEntity[SolarReferencePriceCoordinator], Senso
             "spot_price_eur_mwh": spot["eur_mwh"] if spot else None,
             "exchange_rate": spot["rate"] if spot else None,
             "exchange_rate_date": spot["rate_date"] if spot else None,
+            "price_source": self._spot.source_of(now.date()),
             # What the minimum remuneration added per kWh in the latest
             # published quarter; the present quarter's is not known yet.
             "premium_quarter": data["quarter"] if data else None,

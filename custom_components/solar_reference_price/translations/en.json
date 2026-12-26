@@ -7,9 +7,16 @@
         "data": {
           "remuneration": "How the feed-in price is worked out",
           "min_price_rp": "Minimum price (Rp/kWh)",
-          "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)"
+          "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)",
+          "entsoe_token": "ENTSO-E token (optional)"
+        },
+        "data_description": {
+          "entsoe_token": "Only used on the spot rule: while Energy-Charts cannot be read, the prices are read from the ENTSO-E Transparency Platform with this token. You get it free of charge with an account there. Leave it empty to do without."
         }
       }
+    },
+    "error": {
+      "token_refused": "ENTSO-E refuses this token. Check it, or leave the field empty."
     },
     "abort": {
       "single_instance_allowed": "Only one instance of this integration can be configured."
@@ -22,9 +29,16 @@
         "data": {
           "remuneration": "How the feed-in price is worked out",
           "min_price_rp": "Minimum price (Rp/kWh)",
-          "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)"
+          "goo_surcharge_rp": "Guarantee-of-origin surcharge (Rp/kWh)",
+          "entsoe_token": "ENTSO-E token (optional)"
+        },
+        "data_description": {
+          "entsoe_token": "Only used on the spot rule: while Energy-Charts cannot be read, the prices are read from the ENTSO-E Transparency Platform with this token. You get it free of charge with an account there. Leave it empty to do without."
         }
       }
+    },
+    "error": {
+      "token_refused": "ENTSO-E refuses this token. Check it, or leave the field empty."
     }
   },
   "issues": {
@@ -43,6 +57,10 @@
     "rate_unreachable": {
       "title": "Swiss Solar Reference Price: exchange rate unreachable",
       "description": "The EUR rate at {host} could not be read for several attempts in a row. The last known rate keeps being used, so the feed-in price may be slightly off; this notice disappears with the next successful read."
+    },
+    "entsoe_token_refused": {
+      "title": "Swiss Solar Reference Price: ENTSO-E token refused",
+      "description": "{host} refuses the token entered for the second price source. Enter a new one in the Configure dialog, or empty the field. Until then only Energy-Charts is used."
     }
   },
   "entity": {

@@ -14,7 +14,11 @@ Two sources are read for it, both without an account:
 - the EUR rate from the Swiss National Bank's feed of daily rates (Zurich,
   11 a.m.).
 
-Both are asked sparingly: the prices once for today and, from the early
+With a token of their own, a user can add the ENTSO-E Transparency Platform
+as a second source for the prices (entsoe.py). It is asked only while
+Energy-Charts cannot be read, and only for the days still missing.
+
+The sources are asked sparingly: the prices once for today and, from the early
 afternoon, until tomorrow's are published; the rate a few times a day
 until the one of the day is there. What was read is stored, so a restart
 neither loses it nor asks for it again.
@@ -35,7 +39,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, RATE_URL, SPOT_URL
+from .const import (
+    CONF_ENTSOE_TOKEN,
+    DOMAIN,
+    RATE_URL,
+    SOURCE_CREDITS,
+    SOURCE_ENERGY_CHARTS,
+    SOURCE_ENTSOE,
+    SPOT_URL,
+)
+from .entsoe import EntsoeError, EntsoeTokenError, async_read_prices
 from .issues import IssueReporter
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +117,9 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._prices: dict[int, float] = {}
         self._rates: dict[str, float] = {}
         self._rate_asked: datetime | None = None
+        # Which source the prices of a day are from (day as YYYY-MM-DD).
+        self._sources: dict[str, str] = {}
+        self.entsoe_token: str | None = entry.options.get(CONF_ENTSOE_TOKEN)
 
     def _covers(self, day: date) -> bool:
         start = dt_util.start_of_local_day(datetime.combine(day, datetime.min.time()))
@@ -136,17 +152,54 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             prices = {int(start): float(price) for start, price in stored["prices"].items()}
             rates = {date.fromisoformat(day).isoformat(): float(rate) for day, rate in stored["rates"].items()}
+            sources = {str(day): str(source) for day, source in stored.get("sources", {}).items()}
         except Exception as err:
             _LOGGER.warning("Stored spot prices not usable, reading them again: %s", err)
             return
         self._prices = self._current(prices)
         self._rates = rates
+        self._sources = self._current_sources(sources)
 
     @staticmethod
     def _current(prices: dict[int, float]) -> dict[int, float]:
         """The prices from today on; yesterday's are no longer needed."""
         keep_from = int(dt_util.start_of_local_day().timestamp())
         return {start: price for start, price in prices.items() if start >= keep_from}
+
+    def _current_sources(self, sources: dict[str, str]) -> dict[str, str]:
+        """The source of each day there are prices for; what version 1.9.4
+        stored without one is from Energy-Charts."""
+        days = sorted({self._day_of(start) for start in self._prices})
+        return {day: sources.get(day, SOURCE_ENERGY_CHARTS) for day in days}
+
+    @staticmethod
+    def _day_of(start: int) -> str:
+        return dt_util.as_local(dt_util.utc_from_timestamp(start)).date().isoformat()
+
+    async def _async_read_missing(self, token: str, today: date) -> dict[int, float]:
+        """The prices from ENTSO-E for the days not known yet. A day that is
+        known stays as it is, so its curve never changes source midway."""
+        first = dt_util.start_of_local_day(datetime.combine(today, datetime.min.time()))
+        last = dt_util.start_of_local_day(datetime.combine(today + timedelta(days=2), datetime.min.time()))
+        prices = await async_read_prices(async_get_clientsession(self.hass), token, first, last)
+        known = {self._day_of(start) for start in self._prices}
+        return {start: price for start, price in prices.items() if self._day_of(start) not in known}
+
+    async def _async_fall_back(self, today: date) -> dict[int, float]:
+        """What the second source has while the first cannot be read: empty
+        without a token, or where it does not help either."""
+        if not self.entsoe_token:
+            return {}
+        try:
+            fresh = await self._async_read_missing(self.entsoe_token, today)
+        except EntsoeTokenError:
+            self.issues.raise_now("entsoe_token_refused", {"host": "transparency.entsoe.eu"})
+            return {}
+        except EntsoeError as err:
+            _LOGGER.debug("Day-ahead prices could not be read from ENTSO-E either: %s", err)
+            return {}
+        self.issues.clear("entsoe_token_refused")
+        return fresh
 
     async def _async_read_prices(self, today: date) -> dict[int, float]:
         """The prices of today and tomorrow. Where the source refuses the
@@ -185,20 +238,27 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         failed: Exception | None = None
         if self._prices_due(now):
+            source = SOURCE_ENERGY_CHARTS
             try:
                 fresh = await self._async_read_prices(now.date())
             except Exception as err:
                 failed = err
+                source = SOURCE_ENTSOE
+                fresh = await self._async_fall_back(now.date())
+            if failed is not None and not fresh:
                 self.issues.failure("spot_unreachable", {"host": "api.energy-charts.info"})
-                _LOGGER.debug("Day-ahead prices could not be read, keeping the ones already known: %s", err)
+                _LOGGER.debug("Day-ahead prices could not be read, keeping the ones already known: %s", failed)
             else:
                 self.issues.clear("spot_unreachable")
                 merged = self._current({**self._prices, **fresh})
                 changed = changed or merged != self._prices
                 self._prices = merged
+                self._sources = self._current_sources(
+                    {**self._sources, **{self._day_of(start): source for start in fresh}}
+                )
 
         if changed:
-            await self._store.async_save({"prices": self._prices, "rates": self._rates})
+            await self._store.async_save({"prices": self._prices, "rates": self._rates, "sources": self._sources})
         if failed is not None and not self._prices:
             raise UpdateFailed(
                 f"Day-ahead prices could not be read: {failed}",
@@ -211,8 +271,20 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "prices": dict(sorted(self._prices.items())),
             "step": step_of(self._prices),
             "rates": dict(self._rates),
+            "sources": dict(self._sources),
             "last_checked": dt_util.utcnow().isoformat(),
         }
+
+    def source_of(self, day: date) -> str | None:
+        """The source of a day's prices, None where there are none."""
+        return self._sources.get(day.isoformat())
+
+    @property
+    def attribution(self) -> str:
+        """Whom the prices and the rate shown are from."""
+        used = [credit for source, credit in SOURCE_CREDITS.items() if source in self._sources.values()]
+        prices = "; ".join(used or [SOURCE_CREDITS[SOURCE_ENERGY_CHARTS]])
+        return f"Day-ahead prices: {prices}. EUR rate: Swiss National Bank"
 
     def chf_kwh_at(self, moment: datetime) -> dict[str, Any] | None:
         """The price of the stretch `moment` falls into: `chf_kwh`,
