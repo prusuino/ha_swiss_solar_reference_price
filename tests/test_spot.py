@@ -55,8 +55,10 @@ def rate_feed(day: str, rate: float) -> str:
     return (
         "<rss><channel><title>Current exchange rates</title>"
         f"<item><title>CH: {rate} CHF = 1 EUR {day} Daily rates (11:00)</title>"
-        f"<description>1 EUR = {rate} CHF (Daily rates (11:00); {day}T13:04:02+01:00)</description></item>"
-        f"<item><description>1 USD = 0.8 CHF (Daily rates (11:00); {day}T13:04:02+01:00)</description></item>"
+        # the publication of the feed, not the day of the rate
+        f"<description>1 EUR = {rate} CHF (Daily rates (11:00); 2027-06-30T13:04:02+02:00)</description></item>"
+        f"<item><title>CH: 0.8 CHF = 1 USD {day} Daily rates (11:00)</title>"
+        "<description>1 USD = 0.8 CHF (Daily rates (11:00); 2027-06-30T13:04:02+02:00)</description></item>"
         "</channel></rss>"
     )
 
@@ -436,3 +438,55 @@ async def test_a_day_on_which_the_clock_changes_is_complete(
     assert len(hass.states.get(FEEDIN).attributes["raw_today"]) == quarters
     await travel(hass, zurich, f"{day} 08:01:00+01:00")
     assert asked(aioclient_mock, SPOT_URL) == 1  # complete: not asked again
+
+
+# Two items of the National Bank's feed exactly as it was on 27 December 2026,
+# shortened behind the date: both carry the same moment of publication.
+SNB_FEED = """<item>
+      <title>CH: 0.9243 CHF = 1 EUR 2026-12-24 Daily rates (11:00)</title>
+      <link>https://www.snb.ch/en/srv/current_interest_exchange_rates#t01</link>
+      <description>1 EUR = 0.9243 CHF (Daily rates (11:00); 2026-12-24T13:38:05+01:00)</description>
+      <pubDate>Thu, 24 Dec 2026 12:38:05 GMT</pubDate>
+      <dc:date>2026-12-24T12:38:05Z</dc:date>
+    </item>
+    <item>
+      <title>CH: 0.9338 CHF = 1 EUR 2026-12-16 Daily rates (11:00)</title>
+      <link>https://www.snb.ch/en/srv/current_interest_exchange_rates#t01</link>
+      <description>1 EUR = 0.9338 CHF (Daily rates (11:00); 2026-12-24T13:38:05+01:00)</description>
+      <pubDate>Thu, 24 Dec 2026 12:38:05 GMT</pubDate>
+      <dc:date>2026-12-24T12:38:05Z</dc:date>
+    </item>"""
+
+
+def test_the_real_feed_gives_each_rate_its_own_day() -> None:
+    assert parse_rates(SNB_FEED) == {"2026-12-24": 0.9243, "2026-12-16": 0.9338}
+
+
+async def test_a_wrong_rate_stored_by_1_11_1_is_replaced_at_the_start(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, hass_storage
+) -> None:
+    zurich.move_to("2026-12-24 15:00:00+01:00")  # the rate of the day is there: no other reason to ask
+    entry = spot_entry(hass)
+    key = f"{DOMAIN}.spot_{entry.entry_id}"
+    stored = {str(start): 100.0 for start in prices("2026-12-24", "2026-12-25")["unix_seconds"]}
+    hass_storage[key] = {"version": 1, "key": key, "data": {
+        "prices": stored, "rates": {"2026-12-24": 0.9338}, "sources": {"2026-12-24": "Energy-Charts", "2026-12-25": "Energy-Charts"},
+    }}
+    # the feed is down at first: the rate stays, and is asked for again
+    serve(aioclient_mock)
+    await setup(hass, entry)
+    assert hass.states.get(FEEDIN).attributes["exchange_rate"] == 0.9338
+    serve(aioclient_mock, rate=SNB_FEED)
+    await travel(hass, zurich, "2026-12-24 16:01:00+01:00")
+    attributes = hass.states.get(FEEDIN).attributes
+    assert (attributes["exchange_rate"], attributes["exchange_rate_date"]) == (0.9243, "2026-12-24")
+    assert hass.states.get(FEEDIN).state == "0.11243"
+    assert asked(aioclient_mock, SPOT_URL) == 0
+
+    # put right once, it is not asked for at every start
+    serve(aioclient_mock)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert asked(aioclient_mock, RATE_URL) == 0
+    assert hass.states.get(FEEDIN).attributes["exchange_rate"] == 0.9243
+

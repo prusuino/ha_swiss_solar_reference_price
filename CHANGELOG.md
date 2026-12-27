@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a wrong EUR rate on the spot rule since 1.11.1** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), reported by @roberto-bonuccelli). The rate of about a week ago was used under the date of the latest one, so the feed-in price was off by the change of the rate since then, about 1 % on 27 December. The Swiss National Bank's feed holds the rates of several days, and the integration took the day of publication for the day of the rate.
+- A wrong rate that was stored is replaced at the first start after the update. If the National Bank's feed cannot be read at that moment, it is asked again later.
+
 ## 1.11.1 — 2026-12-27
 
 - **Tomorrow's prices appear earlier:** they are looked for from 11:30 instead of 13:00 ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), suggested by @roberto-bonuccelli). The Swiss auction closes at 11:00, and SMARD adds the prices at about 11:50. The hourly check then finds them by about 13:00 at the latest, on a normal day.

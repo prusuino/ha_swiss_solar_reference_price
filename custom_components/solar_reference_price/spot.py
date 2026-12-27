@@ -81,7 +81,12 @@ RATE_RETRY = timedelta(minutes=55)
 RATE_RETRY_SELDOM = timedelta(hours=6)
 RATES_KEPT = 10
 
-_RATE = re.compile(r"1 EUR = (\d+(?:\.\d+)?) CHF[^<]*?(\d{4}-\d{2}-\d{2})T")
+# The title of an item names the day of the rate. The date in its description
+# is when the feed was published, the same one for the rates of all days.
+_RATE = re.compile(r"<title>[^<]*?(\d+(?:\.\d+)?) CHF = 1 EUR (\d{4}-\d{2}-\d{2})\b")
+# The format of the stored rates. Version 1.11.1 could store an older rate
+# under the latest day; what it stored is read again.
+RATES_FORMAT = 2
 
 
 def parse_prices(payload: dict[str, Any]) -> dict[int, float]:
@@ -156,6 +161,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._prices: dict[int, float] = {}
         self._rates: dict[str, float] = {}
         self._rate_asked: datetime | None = None
+        self._rates_checked = True
         # Which source the prices of a day are from (day as YYYY-MM-DD).
         self._sources: dict[str, str] = {}
         # What went wrong at the last read, by source, for the diagnostics.
@@ -194,6 +200,8 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _rate_due(self, now: datetime) -> bool:
         if not self._rates:
             return True  # without any rate there is no price
+        if not self._rates_checked:
+            return self._rate_asked is None or now - self._rate_asked >= RATE_RETRY
         if max(self._rates) >= last_rate_day(now).isoformat():
             return False
         if self._rate_asked is None:
@@ -221,6 +229,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self._prices = self._current(prices)
         self._rates = rates
+        self._rates_checked = stored.get("rates_format") == RATES_FORMAT
         self._sources = self._current_sources(sources)
 
     @staticmethod
@@ -347,8 +356,8 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.issues.clear("rate_unreachable")
                 merged = {**self._rates, **rates}
                 rates = {day: merged[day] for day in sorted(merged)[-RATES_KEPT:]}
-                changed = rates != self._rates
-                self._rates = rates
+                changed = rates != self._rates or not self._rates_checked
+                self._rates, self._rates_checked = rates, True
 
         failed: Exception | None = None
         wanted = self._wanted(now)
@@ -364,7 +373,14 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             changed = changed or before != (self._prices, self._sources)
 
         if changed:
-            await self._store.async_save({"prices": self._prices, "rates": self._rates, "sources": self._sources})
+            await self._store.async_save(
+                {
+                    "prices": self._prices,
+                    "rates": self._rates,
+                    "rates_format": RATES_FORMAT if self._rates_checked else None,
+                    "sources": self._sources,
+                }
+            )
         if failed is not None and not self._prices:
             raise UpdateFailed(
                 f"Day-ahead prices could not be read: {failed}",
