@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.11.1 — 2026-12-27
+
+- **Tomorrow's prices appear earlier:** they are looked for from 11:30 instead of 13:00 ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), suggested by @roberto-bonuccelli). The Swiss auction closes at 11:00, and SMARD adds the prices at about 11:50. The hourly check then finds them by about 13:00 at the latest, on a normal day.
+- **Fixed: `raw_tomorrow` could stay empty although another source had the prices.** The next source was only asked while today's prices were missing. Now it is also asked when a source answers without tomorrow's.
+- **Fixed: a day that a source delivered with gaps was never completed.** It is now read again until it is whole. Of today an incomplete curve is shown until then, of tomorrow only a complete one.
+- **Fixed: a source you just chose was only used from the next day on.** Prices of a source that is no longer chosen are now replaced at once, as soon as one of the chosen sources answers.
+- **Fixed: after Home Assistant had been off for some days, an old EUR rate could apply until the next working day.** The rates of the last days are now read together, also at the weekend.
+- The rate of the day is asked for every hour in the afternoon instead of every three hours, so it applies sooner after its publication, and seldom on public holidays, when there is none.
+- Prices by the hour from Energy-Charts are spread over the quarter-hours, as those from ENTSO-E were already.
+- A source that does not answer is given up after 15 seconds instead of 25, so the next one steps in sooner. The diagnostics download names what went wrong at each source.
+
 ## 1.11.0 — 2026-12-27
 
 - **New: SMARD as a price source without an account.** On the spot rule the day-ahead prices are read from SMARD, the electricity market platform of Germany's Federal Network Agency, while Energy-Charts cannot be read. It delivers the Swiss prices by the quarter-hour and needs no token.

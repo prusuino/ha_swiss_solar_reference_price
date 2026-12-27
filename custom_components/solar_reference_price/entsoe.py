@@ -1,6 +1,6 @@
 """The day-ahead prices of the Swiss market area from the ENTSO-E
-Transparency Platform: an optional second source for the spot rule, asked
-only while Energy-Charts cannot be read and only with the user's own token.
+Transparency Platform: an optional source for the spot rule, used only
+where the user chose it, with a token of their own.
 
 The interface takes the token as a part of the address, and the text of a
 client error repeats the address. No such error therefore leaves this

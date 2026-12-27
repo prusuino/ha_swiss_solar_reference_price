@@ -18,18 +18,18 @@ licence CC BY 4.0) and SMARD (Bundesnetzagentur, smard.py), both without an
 account, and the ENTSO-E Transparency Platform with the user's own token
 (entsoe.py). The user chooses which of them are used and in which order.
 The first one is asked; the next one only while the one before it cannot be
-read or has nothing for today, and only for the days still missing.
+read or lacks a day that should be out, and only for the days still missing.
 
-The sources are asked sparingly: the prices once for today and, from the early
-afternoon, until tomorrow's are published; the rate a few times a day
-until the one of the day is there. What was read is stored, so a restart
+The sources are asked sparingly: the prices once for today and, from 11:30,
+until tomorrow's are published; the rate from noon until the one of the
+day is there. What was read is stored, so a restart
 neither loses it nor asks for it again.
 """
 from __future__ import annotations
 
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from collections.abc import Mapping
 from typing import Any
 
@@ -65,41 +65,58 @@ from .issues import IssueReporter
 
 _LOGGER = logging.getLogger(__name__)
 
-QUARTER = timedelta(minutes=15)
+QUARTER = 900
+TIMEOUT = ClientTimeout(total=15)
 
-# Tomorrow's prices come out of the auction around 13:00; asking earlier
-# would only return today's again.
-TOMORROW_FROM_HOUR = 13
-# The rate of the day is fixed at 11:00 and published shortly after noon.
+# The Swiss day-ahead auction closes at 11:00, before the coupled European
+# ones, and its prices are out by 11:15; SMARD has them at 11:50.
+TOMORROW_FROM = time(11, 30)
+# The rate of the day is fixed at 11:00 and published between noon and
+# about 14:00. It is asked for every hour through the afternoon, and seldom
+# after that: on a public holiday there is none.
 RATE_FROM_HOUR = 12
-RATE_RETRY = timedelta(hours=3)
+RATE_UNTIL_HOUR = 18
+# A little less than the hour between two updates, which is not exact.
+RATE_RETRY = timedelta(minutes=55)
+RATE_RETRY_SELDOM = timedelta(hours=6)
+RATES_KEPT = 10
 
 _RATE = re.compile(r"1 EUR = (\d+(?:\.\d+)?) CHF[^<]*?(\d{4}-\d{2}-\d{2})T")
 
 
 def parse_prices(payload: dict[str, Any]) -> dict[int, float]:
-    """The answer of the price interface as {start of the stretch in unix
-    seconds: EUR/MWh}. Stretches without a price are left out."""
+    """The answer of the price interface as {start of the quarter-hour in
+    unix seconds: EUR/MWh}. Stretches without a price are left out, longer
+    ones than a quarter of an hour are spread over their quarters."""
     seconds, prices = payload["unix_seconds"], payload["price"]
     if not isinstance(seconds, list) or not isinstance(prices, list) or len(seconds) != len(prices):
         raise ValueError("unix_seconds and price do not match")
-    return {int(second): float(price) for second, price in zip(seconds, prices) if price is not None}
+    starts = sorted(int(second) for second in seconds)
+    step = max(min((b - a for a, b in zip(starts, starts[1:]) if b > a), default=QUARTER), QUARTER)
+    return {
+        int(second) + offset: float(price)
+        for second, price in zip(seconds, prices)
+        if price is not None
+        for offset in range(0, step, QUARTER)
+    }
 
 
-def parse_rate(feed: str) -> tuple[str, float]:
-    """The EUR rate of the National Bank's feed: (day as YYYY-MM-DD, CHF for 1 EUR)."""
-    match = _RATE.search(feed)
-    if not match:
+def parse_rates(feed: str) -> dict[str, float]:
+    """The EUR rates of the National Bank's feed, which holds those of the
+    last days: {day as YYYY-MM-DD: CHF for 1 EUR}."""
+    rates = {day: float(rate) for rate, day in _RATE.findall(feed)}
+    if not rates:
         raise ValueError("no EUR rate in the feed")
-    return match.group(2), float(match.group(1))
+    return rates
 
 
-def step_of(prices: dict[int, float]) -> int:
-    """The length of a stretch in seconds: the smallest distance between two
-    starts (a quarter of an hour today, an hour in older data)."""
-    starts = sorted(prices)
-    gaps = [b - a for a, b in zip(starts, starts[1:]) if b > a]
-    return min(gaps) if gaps else int(QUARTER.total_seconds())
+def last_rate_day(now: datetime) -> date:
+    """The latest day whose rate should be published by now, public
+    holidays left aside: today from noon on, or the working day before."""
+    day = now.date() if now.hour >= RATE_FROM_HOUR else now.date() - timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
 
 
 def rate_for(rates: dict[str, float], day: date) -> tuple[str, float] | None:
@@ -141,29 +158,52 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._rate_asked: datetime | None = None
         # Which source the prices of a day are from (day as YYYY-MM-DD).
         self._sources: dict[str, str] = {}
+        # What went wrong at the last read, by source, for the diagnostics.
+        self._source_errors: dict[str, str] = {}
         self.entsoe_token: str | None = entry.options.get(CONF_ENTSOE_TOKEN)
         self.source_keys = chosen_sources(entry.options)
 
-    def _covers(self, day: date) -> bool:
-        start = dt_util.start_of_local_day(datetime.combine(day, datetime.min.time()))
-        return int(start.timestamp()) in self._prices
+    @staticmethod
+    def _quarters(day: str) -> range:
+        """The starts of a day's quarter-hours; 92 or 100 where the clock changes."""
+        first = datetime.combine(date.fromisoformat(day), time.min)
+        return range(
+            int(dt_util.start_of_local_day(first).timestamp()),
+            int(dt_util.start_of_local_day(first + timedelta(days=1)).timestamp()),
+            QUARTER,
+        )
 
-    def _prices_due(self, now: datetime) -> bool:
-        today = now.date()
-        if not self._covers(today):
-            return True
-        return now.hour >= TOMORROW_FROM_HOUR and not self._covers(today + timedelta(days=1))
+    def _settled(self) -> set[str]:
+        """The days that need no other read: complete, and from a source
+        that is still chosen."""
+        chosen = {SOURCE_NAMES[key] for key in self.source_keys}
+        return {
+            day
+            for day, source in self._sources.items()
+            if source in chosen and all(start in self._prices for start in self._quarters(day))
+        }
+
+    @staticmethod
+    def _wanted(now: datetime) -> set[str]:
+        """The days whose prices should be out: today, and tomorrow from 11:30."""
+        days = {now.date().isoformat()}
+        if now.time() >= TOMORROW_FROM:
+            days.add((now.date() + timedelta(days=1)).isoformat())
+        return days
 
     def _rate_due(self, now: datetime) -> bool:
         if not self._rates:
-            return True
-        if now.date().isoformat() in self._rates or now.hour < RATE_FROM_HOUR or now.weekday() >= 5:
+            return True  # without any rate there is no price
+        if max(self._rates) >= last_rate_day(now).isoformat():
             return False
-        return self._rate_asked is None or now - self._rate_asked >= RATE_RETRY
+        if self._rate_asked is None:
+            return True
+        today_expected = now.weekday() < 5 and RATE_FROM_HOUR <= now.hour < RATE_UNTIL_HOUR
+        return now - self._rate_asked >= (RATE_RETRY if today_expected else RATE_RETRY_SELDOM)
 
     async def _async_get(self, url: str, params: dict[str, Any] | None = None) -> Any:
         session = async_get_clientsession(self.hass)
-        async with session.get(url, params=params, timeout=ClientTimeout(total=25)) as resp:
+        async with session.get(url, params=params, timeout=TIMEOUT) as resp:
             resp.raise_for_status()
             return await (resp.json(content_type=None) if params is not None else resp.text())
 
@@ -199,19 +239,11 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _day_of(start: int) -> str:
         return dt_util.as_local(dt_util.utc_from_timestamp(start)).date().isoformat()
 
-    def _new_days(self, prices: dict[int, float], known: set[str]) -> dict[int, float]:
-        """Of what a source delivered, the days not known yet. A day that is
-        known stays as it is, so its curve never changes source midway; a
-        day without its first quarter-hour is left for a later read."""
+    def _by_day(self, prices: dict[int, float]) -> dict[str, dict[int, float]]:
         days: dict[str, dict[int, float]] = {}
         for start, price in prices.items():
             days.setdefault(self._day_of(start), {})[start] = price
-        fresh: dict[int, float] = {}
-        for day, values in days.items():
-            midnight = dt_util.start_of_local_day(datetime.combine(date.fromisoformat(day), datetime.min.time()))
-            if day not in known and int(midnight.timestamp()) in values:
-                fresh.update(values)
-        return fresh
+        return days
 
     async def _async_read_from(self, source: str, today: date) -> dict[int, float]:
         """The prices of today and tomorrow as one source has them."""
@@ -235,39 +267,53 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         names = [SOURCE_NAMES[key] for key in self.source_keys]
         return [name for name in names if name != SOURCE_ENTSOE or self.entsoe_token]
 
-    async def _async_read_due(self, today: date) -> tuple[dict[int, float], dict[str, str], Exception | None]:
-        """Ask the sources in their order until today's prices are there.
-        Returns the new prices, the source of each new day, and the first
-        error where it left a gap: none of the sources answered, or none
-        of those that did has today's prices."""
-        fresh: dict[int, float] = {}
-        origin: dict[str, str] = {}
+    async def _async_read_due(self, today: str, wanted: set[str]) -> Exception | None:
+        """Ask the sources in their order until the wanted days are there,
+        and take over what they have. A settled day stays as it is, so its
+        curve never changes source. Of today an incomplete curve is taken
+        as well where no source has more; an incomplete tomorrow waits.
+        Returns the first error where it matters: none of the sources
+        answered, or there is no price at all for today."""
+        settled = self._settled()
+        fresh: dict[str, tuple[str, dict[int, float]]] = {}
+        partial: tuple[str, dict[int, float]] | None = None
         errors: list[Exception] = []
+        self._source_errors = {}
         answered = False
-        known = {self._day_of(start) for start in self._prices}
         for source in self._sources_to_ask():
             try:
-                prices = await self._async_read_from(source, today)
-            except EntsoeTokenError as err:
-                self.issues.raise_now("entsoe_token_refused", {"host": "transparency.entsoe.eu"})
-                errors.append(err)
-                continue
+                prices = await self._async_read_from(source, date.fromisoformat(today))
             except Exception as err:
+                if isinstance(err, EntsoeTokenError):
+                    self.issues.raise_now("entsoe_token_refused", {"host": "transparency.entsoe.eu"})
                 _LOGGER.debug("Day-ahead prices could not be read from %s: %s", source, err)
+                status = f" {err.status}" if isinstance(err, ClientResponseError) else ""
+                self._source_errors[source] = f"{type(err).__name__}{status}"
                 errors.append(err)
                 continue
             if source == SOURCE_ENTSOE:
                 self.issues.clear("entsoe_token_refused")
             answered = True
-            new = self._new_days(prices, known)
-            fresh.update(new)
-            days = {self._day_of(start) for start in new}
-            origin.update(dict.fromkeys(days, source))
-            known |= days
-            if today.isoformat() in known:
+            for day, values in self._by_day(prices).items():
+                if day in settled or day in fresh:
+                    continue
+                if all(start in values for start in self._quarters(day)):
+                    fresh[day] = (source, values)
+                elif day == today and (partial is None or len(values) > len(partial[1])):
+                    partial = (source, values)
+            if wanted <= settled | fresh.keys():
                 break
-        gap = not answered or today.isoformat() not in known
-        return fresh, origin, errors[0] if errors and gap else None
+
+        known = self._by_day(self._prices).get(today, {})
+        if partial is not None and today not in fresh and len(partial[1]) > len(known):
+            fresh[today] = partial
+        for day, (source, values) in fresh.items():
+            self._prices = {start: price for start, price in self._prices.items() if self._day_of(start) != day}
+            self._prices.update(values)
+            self._sources[day] = source
+        self._prices = self._current(self._prices)
+        self._sources = self._current_sources(self._sources)
+        return errors[0] if errors and (not answered or today not in self._sources) else None
 
     async def _async_read_prices(self, today: date) -> dict[int, float]:
         """The prices of today and tomorrow. Where the source refuses the
@@ -293,30 +339,29 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._rate_due(now):
             self._rate_asked = now
             try:
-                day, rate = parse_rate(await self._async_get(RATE_URL))
+                rates = parse_rates(await self._async_get(RATE_URL))
             except Exception as err:
                 self.issues.failure("rate_unreachable", {"host": "www.snb.ch"})
                 _LOGGER.debug("The EUR rate could not be read: %s", err)
             else:
                 self.issues.clear("rate_unreachable")
-                changed = self._rates.get(day) != rate
-                self._rates[day] = rate
-                for old in sorted(self._rates)[:-7]:
-                    del self._rates[old]
+                merged = {**self._rates, **rates}
+                rates = {day: merged[day] for day in sorted(merged)[-RATES_KEPT:]}
+                changed = rates != self._rates
+                self._rates = rates
 
         failed: Exception | None = None
-        if self._prices_due(now):
-            fresh, origin, failed = await self._async_read_due(now.date())
+        wanted = self._wanted(now)
+        if not wanted <= self._settled():
+            before = (self._prices, dict(self._sources))
+            failed = await self._async_read_due(now.date().isoformat(), wanted)
             if failed is not None:
                 hosts = ", ".join(SOURCE_HOSTS[source] for source in self._sources_to_ask())
                 self.issues.failure("spot_unreachable", {"host": hosts})
                 _LOGGER.debug("Day-ahead prices could not be read from any source, keeping the ones already known")
             else:
                 self.issues.clear("spot_unreachable")
-            merged = self._current({**self._prices, **fresh})
-            changed = changed or merged != self._prices
-            self._prices = merged
-            self._sources = self._current_sources({**self._sources, **origin})
+            changed = changed or before != (self._prices, self._sources)
 
         if changed:
             await self._store.async_save({"prices": self._prices, "rates": self._rates, "sources": self._sources})
@@ -330,9 +375,9 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         return {
             "prices": dict(sorted(self._prices.items())),
-            "step": step_of(self._prices),
             "rates": dict(self._rates),
             "sources": dict(self._sources),
+            "source_errors": dict(self._source_errors),
             "last_checked": dt_util.utcnow().isoformat(),
         }
 
@@ -354,8 +399,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data = self.data
         if not data or not data["prices"]:
             return None
-        step = data["step"]
-        start = int(moment.timestamp()) // step * step
+        start = int(moment.timestamp()) // QUARTER * QUARTER
         eur_mwh = data["prices"].get(start)
         rate = rate_for(data["rates"], dt_util.as_local(moment).date())
         if eur_mwh is None or rate is None:
@@ -366,7 +410,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "rate": rate[1],
             "rate_date": rate[0],
             "start": dt_util.as_local(dt_util.utc_from_timestamp(start)),
-            "end": dt_util.as_local(dt_util.utc_from_timestamp(start + step)),
+            "end": dt_util.as_local(dt_util.utc_from_timestamp(start + QUARTER)),
         }
 
     def curve(self, day: date, surcharge_chf_kwh: float) -> list[dict[str, Any]]:

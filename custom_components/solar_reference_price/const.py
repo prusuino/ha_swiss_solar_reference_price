@@ -22,7 +22,7 @@ REMUNERATION_SPOT = "spot"
 
 SPOT_URL = "https://api.energy-charts.info/price"
 RATE_URL = "https://www.snb.ch/public/rss/en/exchangeRates"
-# An optional second source for the spot prices, with the user's own token.
+# An optional source for the spot prices, with the user's own token.
 CONF_ENTSOE_TOKEN = "entsoe_token"
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
 
@@ -33,7 +33,7 @@ SOURCE_ENERGY_CHARTS = "Energy-Charts"
 SOURCE_SMARD = "SMARD"
 SOURCE_ENTSOE = "ENTSO-E"
 SOURCE_CREDITS = {
-    SOURCE_ENERGY_CHARTS: "Energy-Charts.info (Fraunhofer ISE), CC BY 4.0",
+    SOURCE_ENERGY_CHARTS: "Energy-Charts.info (Fraunhofer ISE) from Bundesnetzagentur | SMARD.de, CC BY 4.0",
     SOURCE_SMARD: "Bundesnetzagentur | SMARD.de",
     SOURCE_ENTSOE: "ENTSO-E Transparency Platform",
 }

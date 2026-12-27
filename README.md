@@ -67,7 +67,7 @@ On the spot rule the feed-in price sensor has these additional attributes:
 |---|---|
 | `spot_price_chf_kwh`, `spot_price_eur_mwh` | The spot price of the present quarter-hour, converted and as published |
 | `exchange_rate`, `exchange_rate_date` | The EUR rate used and the day it is from (weekends and public holidays: the last working day) |
-| `raw_today`, `raw_tomorrow` | The price curve, one entry per quarter-hour with `start`, `end` and `value` (surcharge included). Tomorrow's prices appear in the early afternoon; until then `raw_tomorrow` is empty |
+| `raw_today`, `raw_tomorrow` | The price curve, one entry per quarter-hour with `start`, `end` and `value` (surcharge included). Tomorrow's prices appear between about 11:30 and 13:00; until then `raw_tomorrow` is empty |
 | `prices_until` | How far the published prices reach |
 | `price_source` | Where today's prices are from: `Energy-Charts`, `SMARD` or `ENTSO-E` (see [Price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources)) |
 | `premium_quarter`, `premium_chf_kwh` | What the minimum remuneration added per kWh in the latest published quarter (see below) |
@@ -76,8 +76,8 @@ What to know about it:
 
 - **The minimum remuneration is not in the value.** For plants below 150 kW the ordinance (Art. 12a) keeps a minimum, 6 Rp/kWh for photovoltaics below 30 kW. It is settled per quarter: if the quarter's reference market price ends up below the minimum, the difference is paid on top. That difference is only known once the SFOE has published the quarter, so the sensor shows the spot price without it; `premium_chf_kwh` tells you what it was for the latest published quarter, worked out from the minimum price you entered.
 - **Only without another agreement.** A grid operator that pays its own feed-in tariff is not covered by this rule; stay on the quarterly calculation or use your operator's figures then.
-- **Tomorrow's rate.** A day's prices are converted with that day's EUR rate. Until it is published (shortly after noon on working days) the last known rate is used, so tomorrow's curve and this morning's values can still move in the fourth decimal.
-- **Sources.** The day-ahead prices come from the [price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources) you chose, by default Energy-Charts and, while it cannot be read, SMARD. The EUR rate comes from the Swiss National Bank's feed of daily rates. They are read sparingly: the prices once in the morning and again from 13:00 until tomorrow's are out, the rate until the one of the day is there. Your grid operator settles with its own exchange data, so small differences are possible. What was read is stored: while the prices cannot be read, the ones already known keep applying, also after a restart; after that the feed-in price has no value. An installation on the quarterly rule contacts none of these sources.
+- **Tomorrow's rate.** A day's prices are converted with that day's EUR rate. Until it is published (between noon and about 14:00 on working days) the last known rate is used, so tomorrow's curve and this morning's values can still move in the fourth decimal.
+- **Sources.** The day-ahead prices come from the [price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources) you chose, by default Energy-Charts and, while it cannot be read, SMARD. The EUR rate comes from the Swiss National Bank's feed of daily rates. They are read sparingly: the prices of today once, those of tomorrow every hour from 11:30 until they are out, the rate every hour from noon until the one of the day is there. Your grid operator settles with its own exchange data, so small differences are possible. What was read is stored: while the prices cannot be read, the ones already known keep applying, also after a restart; after that the feed-in price has no value. An installation on the quarterly rule contacts none of these sources.
 
 ### Price sources
 
@@ -89,7 +89,9 @@ On the spot rule the day-ahead prices can come from three sources. The setup and
 | [SMARD](https://www.smard.de) (Bundesnetzagentur, Germany's Federal Network Agency; credited as "Bundesnetzagentur \| SMARD.de") | none | second source |
 | [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) | your own token | not used |
 
-The first source is asked. The next one is asked only while the one before it cannot be read or has no prices for today, and only for the days still missing. A day that is known is not changed, so a day's curve never mixes sources. A source you did not choose is never contacted. The attribute `price_source` shows where today's prices are from.
+The first source is asked. The next one is asked only while the one before it cannot be read or lacks today's or, from 11:30, tomorrow's prices, and only for the days still missing. A complete day is not changed, so a day's curve never mixes sources. A source you did not choose is never contacted, and prices of a source you removed are replaced as soon as one of the chosen ones answers.
+
+Energy-Charts itself takes the Swiss prices from SMARD, so both deliver the same values. SMARD helps when the interface of Energy-Charts is down; ENTSO-E is the independent source. The attribute `price_source` shows where today's prices are from.
 
 For ENTSO-E you need a token of your own:
 
@@ -184,7 +186,7 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 - **The feed-in price is not what my grid operator pays.** Set the minimum price and the guarantee-of-origin surcharge to your operator's figures, in the **Configure** dialog or with the two number entities (see [Setup](https://github.com/prusuino/ha_swiss_solar_reference_price#setup)). On the spot rule small differences to the operator's settlement are possible, and an operator that pays its own feed-in tariff is not covered by it.
 - **The feed-in price is negative.** On the spot rule it can be: the sensor then shows the day-ahead spot price of the present quarter of an hour plus your surcharge (see [The spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)).
 - **The minimum price changes nothing on the spot rule.** The minimum remuneration is settled per quarter and is not in the value; the attribute `premium_chf_kwh` shows what it added in the latest published quarter.
-- **`raw_tomorrow` is empty.** Tomorrow's prices appear in the early afternoon; until then there is nothing to show.
+- **`raw_tomorrow` is empty.** Tomorrow's prices appear between about 11:30 and 13:00; until then there is nothing to show.
 - **The feed-in price has no value on the spot rule.** The day-ahead prices could not be read and the ones already known have run out. The attribute `prices_until` tells how far the published prices reach. This happens only while none of your [price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources) can be read.
 - **The host and path sensors are missing.** A new installation starts with these two diagnostic sensors disabled; enable them on the device page under **Settings → Devices & services**.
 - **My entity ids look different from the ones here.** Installs set up with version 1.2.0 or earlier keep the ids they already have (see [What it provides](https://github.com/prusuino/ha_swiss_solar_reference_price#what-it-provides)).

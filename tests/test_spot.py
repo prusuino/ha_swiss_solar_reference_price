@@ -29,7 +29,7 @@ from custom_components.solar_reference_price.const import (
     UPDATE_INTERVAL,
 )
 from custom_components.solar_reference_price.diagnostics import async_get_config_entry_diagnostics
-from custom_components.solar_reference_price.spot import parse_prices, parse_rate, rate_for, step_of
+from custom_components.solar_reference_price.spot import last_rate_day, parse_prices, parse_rates, rate_for
 
 from .test_coordinator import CSV
 
@@ -105,11 +105,28 @@ def test_the_answers_of_the_two_sources_are_read() -> None:
     assert parse_prices({"unix_seconds": [0, 900, 1800], "price": [10, None, 12.5]}) == {0: 10.0, 1800: 12.5}
     with pytest.raises(ValueError):
         parse_prices({"unix_seconds": [0, 900], "price": [10]})
-    assert parse_rate(rate_feed("2026-12-11", 0.9279)) == ("2026-12-11", 0.9279)
+    # prices by the hour are spread over the four quarters, a missing one is not filled
+    hourly = parse_prices({"unix_seconds": [0, 3600, 7200], "price": [1, None, 3]})
+    assert hourly == {0: 1.0, 900: 1.0, 1800: 1.0, 2700: 1.0, 7200: 3.0, 8100: 3.0, 9000: 3.0, 9900: 3.0}
+    assert parse_prices({"unix_seconds": [], "price": []}) == {}
+    # the feed holds the rates of the last days
+    feed = rate_feed("2026-12-11", 0.9279) + rate_feed("2026-12-10", 0.93)
+    assert parse_rates(feed) == {"2026-12-11": 0.9279, "2026-12-10": 0.93}
     with pytest.raises(ValueError):
-        parse_rate("<rss><channel/></rss>")
-    assert step_of({0: 1.0, 3600: 2.0, 7200: 3.0}) == 3600
-    assert step_of({}) == 900
+        parse_rates("<rss><channel/></rss>")
+
+
+@pytest.mark.parametrize(
+    ("now", "day"),
+    [
+        ("2026-12-14 11:59", "2026-12-11"),  # Monday morning: Friday's
+        ("2026-12-14 12:00", "2026-12-14"),
+        ("2026-12-12 15:00", "2026-12-11"),  # Saturday
+        ("2026-12-16 08:00", "2026-12-15"),
+    ],
+)
+def test_the_day_whose_rate_should_be_out(now: str, day: str) -> None:
+    assert last_rate_day(datetime.fromisoformat(now)) == date.fromisoformat(day)
 
 
 def test_a_day_without_its_own_rate_takes_the_last_one_before() -> None:
@@ -147,13 +164,13 @@ async def test_the_feedin_price_follows_the_quarter_hour(
     assert asked(aioclient_mock, SPOT_URL) == 1  # moved on without asking again
 
 
-async def test_tomorrow_and_the_rate_of_the_day_are_fetched_in_the_afternoon(
+async def test_tomorrow_and_the_rate_of_the_day_are_fetched_from_noon_on(
     hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
 ) -> None:
     serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
     await setup(hass, spot_entry(hass))
 
-    await travel(hass, zurich, "2026-12-14 11:08:00+01:00")
+    await travel(hass, zurich, "2026-12-14 11:29:00+01:00")
     assert (asked(aioclient_mock, SPOT_URL), asked(aioclient_mock, RATE_URL)) == (1, 1)  # nothing new to expect yet
 
     serve(aioclient_mock, spot=prices("2026-12-14", "2026-12-15"), rate=rate_feed("2026-12-14", 0.93))
@@ -377,4 +394,45 @@ async def test_the_diagnostics_hold_the_spot_prices(
     result = await async_get_config_entry_diagnostics(hass, entry)
     spot = result["coordinators"]["spot"]
     assert spot["last_update_success"] is True
-    assert spot["data"]["rates"] == {"2026-12-11": 0.9279} and spot["data"]["step"] == 900
+    assert spot["data"]["rates"] == {"2026-12-11": 0.9279} and spot["data"]["source_errors"] == {}
+
+
+async def test_the_rates_missed_while_home_assistant_was_off_are_caught_up(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, hass_storage
+) -> None:
+    """Off from Wednesday to Saturday: Friday's rate applies at the weekend, not the stored one."""
+    zurich.move_to("2026-12-12 10:00:00+01:00")
+    entry = spot_entry(hass)
+    key = f"{DOMAIN}.spot_{entry.entry_id}"
+    hass_storage[key] = {"version": 1, "key": key, "data": {"prices": {}, "rates": {"2026-12-09": 0.5}, "sources": {}}}
+    feed = rate_feed("2026-12-11", 0.9279) + rate_feed("2026-12-10", 0.93)
+    serve(aioclient_mock, spot=prices("2026-12-12"), rate=feed)
+    await setup(hass, entry)
+    assert hass.states.get(FEEDIN).attributes["exchange_rate_date"] == "2026-12-11"
+    assert set(entry.runtime_data.spot.data["rates"]) == {"2026-12-09", "2026-12-10", "2026-12-11"}
+
+
+async def test_the_rate_is_asked_for_seldom_when_there_is_none_for_the_day(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    """A public holiday: hourly in the afternoon, seldom in the evening."""
+    serve(aioclient_mock, spot=prices("2026-12-14", "2026-12-15"), rate=rate_feed("2026-12-11", 0.9279))
+    await setup(hass, spot_entry(hass))
+    for hour in range(12, 24):
+        await travel(hass, zurich, f"2026-12-14 {hour}:09:00+01:00")
+    assert asked(aioclient_mock, RATE_URL) == 1 + 6 + 1  # at the start, 12 to 17, and 23 o'clock
+
+
+@pytest.mark.parametrize(("day", "quarters"), [("2026-10-25", 100), ("2027-03-28", 92)])
+async def test_a_day_on_which_the_clock_changes_is_complete(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, day: str, quarters: int
+) -> None:
+    zurich.move_to(f"{day} 07:00:00+01:00")
+    answer = prices(day)
+    first = answer["unix_seconds"][0]
+    answer = {"unix_seconds": [first + index * 900 for index in range(quarters)], "price": [50.0] * quarters}
+    serve(aioclient_mock, spot=answer, rate=rate_feed("2026-10-23", 0.93))
+    await setup(hass, spot_entry(hass))
+    assert len(hass.states.get(FEEDIN).attributes["raw_today"]) == quarters
+    await travel(hass, zurich, f"{day} 08:01:00+01:00")
+    assert asked(aioclient_mock, SPOT_URL) == 1  # complete: not asked again

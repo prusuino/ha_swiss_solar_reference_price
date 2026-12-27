@@ -148,3 +148,71 @@ async def test_two_days_in_two_weeks_are_read_from_two_files(
     assert (len(attributes["raw_today"]), len(attributes["raw_tomorrow"])) == (96, 96)
     assert attributes["spot_price_eur_mwh"] == 356.0
     assert asked(aioclient_mock, SMARD_URL) == 3
+
+
+async def test_a_first_source_without_tomorrow_passes_on_to_the_next(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich  # noqa: F811
+) -> None:
+    """Energy-Charts answers, but with today only: tomorrow comes from SMARD."""
+    serve(aioclient_mock, "2026-12-14", "2026-12-15", spot=prices("2026-12-14"))
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    assert asked(aioclient_mock, SMARD_URL) == 0  # in the morning tomorrow is not missed
+    await travel(hass, zurich, "2026-12-14 11:31:00+01:00")
+    attributes = hass.states.get(FEEDIN).attributes
+    assert attributes["price_source"] == "Energy-Charts"
+    assert len(attributes["raw_tomorrow"]) == 96
+    assert attributes["raw_tomorrow"][0]["value"] == round(300 * 0.9279 / 1000 + 0.02, 5)
+    assert entry.runtime_data.spot.data["sources"] == {"2026-12-14": "Energy-Charts", "2026-12-15": "SMARD"}
+
+
+async def test_an_incomplete_day_is_read_again(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich  # noqa: F811
+) -> None:
+    whole = prices("2026-12-14")
+    half = {**whole, "unix_seconds": whole["unix_seconds"][:48], "price": whole["price"][:48]}
+    serve(aioclient_mock, spot=half)
+    entry = spot_entry(hass, **{CONF_SOURCES: ["energy_charts"]})
+    await setup(hass, entry)
+    assert len(hass.states.get(FEEDIN).attributes["raw_today"]) == 48  # better than nothing
+
+    # a complete one replaces it, whichever source has it; half a tomorrow is not shown
+    both = prices("2026-12-14", "2026-12-15")
+    serve(aioclient_mock, spot={**both, "unix_seconds": both["unix_seconds"][:144], "price": both["price"][:144]})
+    await travel(hass, zurich, "2026-12-14 11:31:00+01:00")
+    attributes = hass.states.get(FEEDIN).attributes
+    assert (len(attributes["raw_today"]), len(attributes["raw_tomorrow"])) == (96, 0)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is None
+
+
+async def test_the_prices_of_a_source_no_longer_chosen_are_replaced_at_once(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich  # noqa: F811
+) -> None:
+    serve(aioclient_mock, "2026-12-14", spot=prices("2026-12-14"))
+    entry = spot_entry(hass, **{CONF_SOURCES: ["energy_charts"]})
+    await setup(hass, entry)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_SOURCES: ["smard"]})
+    await hass.async_block_till_done()
+    attributes = hass.states.get(FEEDIN).attributes
+    assert (attributes["spot_price_eur_mwh"], attributes["price_source"]) == (340.0, "SMARD")
+
+    # while the new one cannot be read, the prices known stay
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_SOURCES: ["entsoe"], CONF_ENTSOE_TOKEN: "x"})
+    await hass.async_block_till_done()
+    assert hass.states.get(FEEDIN).attributes["price_source"] == "SMARD"
+    assert entry.runtime_data.spot.data["source_errors"] == {"ENTSO-E": "EntsoeError"}
+
+
+async def test_a_missing_file_of_the_next_week_leaves_today(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich  # noqa: F811
+) -> None:
+    zurich.move_to("2026-12-13 14:00:00+01:00")
+    aioclient_mock.get(f"{SMARD_URL}/259_DE_quarterhour_{week_of('2026-12-14')}.json", status=404)
+    serve_after = aioclient_mock._mocks[:]
+    serve(aioclient_mock, "2026-12-13", "2026-12-14")
+    aioclient_mock._mocks[:0] = serve_after  # the first match answers
+    entry = spot_entry(hass, **{CONF_SOURCES: ["smard"]})
+    await setup(hass, entry)
+    attributes = hass.states.get(FEEDIN).attributes
+    assert (len(attributes["raw_today"]), len(attributes["raw_tomorrow"])) == (96, 0)
+    assert entry.runtime_data.spot.data["source_errors"] == {}
