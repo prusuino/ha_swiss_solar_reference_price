@@ -8,15 +8,21 @@
           "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
           "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)",
-          "entsoe_token": "Jeton ENTSO-E (facultatif)"
+          "source_1": "Première source de prix (règle du prix spot)",
+          "source_2": "Deuxième source de prix",
+          "source_3": "Troisième source de prix",
+          "entsoe_token": "Jeton ENTSO-E"
         },
         "data_description": {
-          "entsoe_token": "Utilisé uniquement avec la règle du prix spot : lorsque Energy-Charts ne peut pas être lu, les prix proviennent de la plateforme de transparence ENTSO-E grâce à ce jeton. Tu l'obtiens gratuitement avec un compte sur cette plateforme. Laisse le champ vide pour t'en passer."
+          "source_1": "Uniquement avec la règle du prix spot. La première source est interrogée ; la suivante seulement tant que la précédente ne peut pas être lue. Energy-Charts et SMARD ne nécessitent pas de compte, ENTSO-E nécessite ton propre jeton.",
+          "entsoe_token": "Nécessaire uniquement si ENTSO-E figure parmi les sources de prix ci-dessus. Tu l'obtiens gratuitement avec un compte sur la plateforme de transparence ENTSO-E. Sinon, laisse le champ vide."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou laisse le champ vide."
+      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou choisis d'autres sources de prix.",
+      "token_missing": "ENTSO-E est choisi comme source de prix, mais le jeton manque. Saisis-le ou choisis une autre source.",
+      "token_unused": "Un jeton est saisi, mais ENTSO-E ne figure pas parmi les sources de prix. Choisis ENTSO-E comme source ou vide ce champ."
     },
     "abort": {
       "single_instance_allowed": "Une seule instance de cette intégration peut être configurée."
@@ -30,15 +36,21 @@
           "remuneration": "Mode de calcul du prix de reprise",
           "min_price_rp": "Prix minimum (Rp/kWh)",
           "goo_surcharge_rp": "Supplément garantie d'origine (Rp/kWh)",
-          "entsoe_token": "Jeton ENTSO-E (facultatif)"
+          "source_1": "Première source de prix (règle du prix spot)",
+          "source_2": "Deuxième source de prix",
+          "source_3": "Troisième source de prix",
+          "entsoe_token": "Jeton ENTSO-E"
         },
         "data_description": {
-          "entsoe_token": "Utilisé uniquement avec la règle du prix spot : lorsque Energy-Charts ne peut pas être lu, les prix proviennent de la plateforme de transparence ENTSO-E grâce à ce jeton. Tu l'obtiens gratuitement avec un compte sur cette plateforme. Laisse le champ vide pour t'en passer."
+          "source_1": "Uniquement avec la règle du prix spot. La première source est interrogée ; la suivante seulement tant que la précédente ne peut pas être lue. Energy-Charts et SMARD ne nécessitent pas de compte, ENTSO-E nécessite ton propre jeton.",
+          "entsoe_token": "Nécessaire uniquement si ENTSO-E figure parmi les sources de prix ci-dessus. Tu l'obtiens gratuitement avec un compte sur la plateforme de transparence ENTSO-E. Sinon, laisse le champ vide."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou laisse le champ vide."
+      "token_refused": "ENTSO-E refuse ce jeton. Vérifie-le ou choisis d'autres sources de prix.",
+      "token_missing": "ENTSO-E est choisi comme source de prix, mais le jeton manque. Saisis-le ou choisis une autre source.",
+      "token_unused": "Un jeton est saisi, mais ENTSO-E ne figure pas parmi les sources de prix. Choisis ENTSO-E comme source ou vide ce champ."
     }
   },
   "issues": {
@@ -60,7 +72,7 @@
     },
     "entsoe_token_refused": {
       "title": "Swiss Solar Reference Price : jeton ENTSO-E refusé",
-      "description": "{host} refuse le jeton saisi pour la deuxième source de prix. Saisis-en un nouveau dans la boîte de dialogue « Configurer » ou vide le champ. D'ici là, seul Energy-Charts est utilisé."
+      "description": "{host} refuse le jeton de la source de prix ENTSO-E. Saisis-en un nouveau dans la boîte de dialogue « Configurer » ou choisis-y d'autres sources. D'ici là, les autres sources sont utilisées."
     }
   },
   "entity": {
@@ -109,6 +121,14 @@
       "options": {
         "quarterly": "Prix de marché de référence du trimestre (règle jusqu'à fin 2026; sans compteur intelligent jusqu'à fin 2027)",
         "spot": "Prix spot day-ahead du quart d'heure (règle dès 2027)"
+      }
+    },
+    "price_source": {
+      "options": {
+        "energy_charts": "Energy-Charts (Fraunhofer ISE)",
+        "smard": "SMARD (Bundesnetzagentur)",
+        "entsoe": "ENTSO-E (avec ton propre jeton)",
+        "none": "Aucune"
       }
     }
   }

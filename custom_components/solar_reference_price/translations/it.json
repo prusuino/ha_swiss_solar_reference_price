@@ -8,15 +8,21 @@
           "remuneration": "Come viene calcolato il prezzo di ripresa",
           "min_price_rp": "Prezzo minimo (Rp/kWh)",
           "goo_surcharge_rp": "Supplemento garanzia d'origine (Rp/kWh)",
-          "entsoe_token": "Token ENTSO-E (facoltativo)"
+          "source_1": "Prima fonte dei prezzi (regola del prezzo spot)",
+          "source_2": "Seconda fonte dei prezzi",
+          "source_3": "Terza fonte dei prezzi",
+          "entsoe_token": "Token ENTSO-E"
         },
         "data_description": {
-          "entsoe_token": "Usato solo con la regola del prezzo spot: quando Energy-Charts non è leggibile, i prezzi vengono letti con questo token dalla piattaforma di trasparenza ENTSO-E. Lo ottieni gratuitamente con un account sulla piattaforma. Lascia vuoto il campo per farne a meno."
+          "source_1": "Solo con la regola del prezzo spot. Viene interrogata la prima fonte; la successiva solo finché quella precedente non è leggibile. Energy-Charts e SMARD non richiedono un account, ENTSO-E richiede il tuo token.",
+          "entsoe_token": "Necessario solo se ENTSO-E è tra le fonti dei prezzi qui sopra. Lo ottieni gratuitamente con un account sulla piattaforma di trasparenza ENTSO-E. Altrimenti lascia vuoto il campo."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E rifiuta questo token. Controllalo o lascia vuoto il campo."
+      "token_refused": "ENTSO-E rifiuta questo token. Controllalo o scegli altre fonti dei prezzi.",
+      "token_missing": "ENTSO-E è scelto come fonte dei prezzi, ma manca il token. Inseriscilo o scegli un'altra fonte.",
+      "token_unused": "È inserito un token, ma ENTSO-E non è tra le fonti dei prezzi. Scegli ENTSO-E come fonte o svuota questo campo."
     },
     "abort": {
       "single_instance_allowed": "È possibile configurare una sola istanza di questa integrazione."
@@ -30,15 +36,21 @@
           "remuneration": "Come viene calcolato il prezzo di ripresa",
           "min_price_rp": "Prezzo minimo (Rp/kWh)",
           "goo_surcharge_rp": "Supplemento garanzia d'origine (Rp/kWh)",
-          "entsoe_token": "Token ENTSO-E (facoltativo)"
+          "source_1": "Prima fonte dei prezzi (regola del prezzo spot)",
+          "source_2": "Seconda fonte dei prezzi",
+          "source_3": "Terza fonte dei prezzi",
+          "entsoe_token": "Token ENTSO-E"
         },
         "data_description": {
-          "entsoe_token": "Usato solo con la regola del prezzo spot: quando Energy-Charts non è leggibile, i prezzi vengono letti con questo token dalla piattaforma di trasparenza ENTSO-E. Lo ottieni gratuitamente con un account sulla piattaforma. Lascia vuoto il campo per farne a meno."
+          "source_1": "Solo con la regola del prezzo spot. Viene interrogata la prima fonte; la successiva solo finché quella precedente non è leggibile. Energy-Charts e SMARD non richiedono un account, ENTSO-E richiede il tuo token.",
+          "entsoe_token": "Necessario solo se ENTSO-E è tra le fonti dei prezzi qui sopra. Lo ottieni gratuitamente con un account sulla piattaforma di trasparenza ENTSO-E. Altrimenti lascia vuoto il campo."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E rifiuta questo token. Controllalo o lascia vuoto il campo."
+      "token_refused": "ENTSO-E rifiuta questo token. Controllalo o scegli altre fonti dei prezzi.",
+      "token_missing": "ENTSO-E è scelto come fonte dei prezzi, ma manca il token. Inseriscilo o scegli un'altra fonte.",
+      "token_unused": "È inserito un token, ma ENTSO-E non è tra le fonti dei prezzi. Scegli ENTSO-E come fonte o svuota questo campo."
     }
   },
   "issues": {
@@ -60,7 +72,7 @@
     },
     "entsoe_token_refused": {
       "title": "Swiss Solar Reference Price: token ENTSO-E rifiutato",
-      "description": "{host} rifiuta il token inserito per la seconda fonte dei prezzi. Inseriscine uno nuovo nella finestra «Configura» o svuota il campo. Fino ad allora viene usato solo Energy-Charts."
+      "description": "{host} rifiuta il token della fonte dei prezzi ENTSO-E. Inseriscine uno nuovo nella finestra «Configura» o scegli lì altre fonti. Fino ad allora vengono usate le altre fonti."
     }
   },
   "entity": {
@@ -109,6 +121,14 @@
       "options": {
         "quarterly": "Prezzo di mercato di riferimento del trimestre (regola fino a fine 2026; senza contatore intelligente fino a fine 2027)",
         "spot": "Prezzo spot day-ahead del quarto d'ora (regola dal 2027)"
+      }
+    },
+    "price_source": {
+      "options": {
+        "energy_charts": "Energy-Charts (Fraunhofer ISE)",
+        "smard": "SMARD (Bundesnetzagentur)",
+        "entsoe": "ENTSO-E (con il tuo token)",
+        "none": "Nessuna"
       }
     }
   }

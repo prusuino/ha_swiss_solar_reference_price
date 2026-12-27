@@ -7,16 +7,18 @@ the price on the spot market in day-ahead trading for the Swiss market
 area, converted at the daily exchange rate of the Swiss National Bank; on
 weekends and public holidays the rate of the last working day applies.
 
-Two sources are read for it, both without an account:
+Two things are read for it:
 
-- the day-ahead prices by the quarter-hour in EUR/MWh from Energy-Charts
-  (Fraunhofer ISE, licence CC BY 4.0),
+- the day-ahead prices by the quarter-hour in EUR/MWh,
 - the EUR rate from the Swiss National Bank's feed of daily rates (Zurich,
   11 a.m.).
 
-With a token of their own, a user can add the ENTSO-E Transparency Platform
-as a second source for the prices (entsoe.py). It is asked only while
-Energy-Charts cannot be read, and only for the days still missing.
+The prices have three possible sources: Energy-Charts (Fraunhofer ISE,
+licence CC BY 4.0) and SMARD (Bundesnetzagentur, smard.py), both without an
+account, and the ENTSO-E Transparency Platform with the user's own token
+(entsoe.py). The user chooses which of them are used and in which order.
+The first one is asked; the next one only while the one before it cannot be
+read or has nothing for today, and only for the days still missing.
 
 The sources are asked sparingly: the prices once for today and, from the early
 afternoon, until tomorrow's are published; the rate a few times a day
@@ -28,6 +30,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import date, datetime, timedelta
+from collections.abc import Mapping
 from typing import Any
 
 from aiohttp import ClientResponseError, ClientTimeout
@@ -41,14 +44,23 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ENTSOE_TOKEN,
+    CONF_SOURCES,
     DOMAIN,
+    KEY_ENERGY_CHARTS,
+    KEY_ENTSOE,
+    KEY_SMARD,
     RATE_URL,
     SOURCE_CREDITS,
     SOURCE_ENERGY_CHARTS,
     SOURCE_ENTSOE,
+    SOURCE_HOSTS,
+    SOURCE_NAMES,
+    SOURCE_SMARD,
     SPOT_URL,
 )
-from .entsoe import EntsoeError, EntsoeTokenError, async_read_prices
+from .entsoe import EntsoeError, EntsoeTokenError
+from .entsoe import async_read_prices as async_read_entsoe
+from .smard import async_read_prices as async_read_smard
 from .issues import IssueReporter
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +112,16 @@ def rate_for(rates: dict[str, float], day: date) -> tuple[str, float] | None:
     return key, rates[key]
 
 
+def chosen_sources(options: Mapping[str, Any]) -> list[str]:
+    """The keys of the price sources an entry uses, in their order. An entry
+    from before the choice existed has the two sources without an account,
+    and ENTSO-E after them if it has a token."""
+    stored = [key for key in options.get(CONF_SOURCES) or [] if key in SOURCE_NAMES]
+    if stored:
+        return stored
+    return [KEY_ENERGY_CHARTS, KEY_SMARD, *([KEY_ENTSOE] if options.get(CONF_ENTSOE_TOKEN) else [])]
+
+
 def spot_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Where an entry keeps the prices and rates over a restart."""
     return Store(hass, 1, f"{DOMAIN}.spot_{entry_id}")
@@ -120,6 +142,7 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Which source the prices of a day are from (day as YYYY-MM-DD).
         self._sources: dict[str, str] = {}
         self.entsoe_token: str | None = entry.options.get(CONF_ENTSOE_TOKEN)
+        self.source_keys = chosen_sources(entry.options)
 
     def _covers(self, day: date) -> bool:
         start = dt_util.start_of_local_day(datetime.combine(day, datetime.min.time()))
@@ -176,30 +199,75 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _day_of(start: int) -> str:
         return dt_util.as_local(dt_util.utc_from_timestamp(start)).date().isoformat()
 
-    async def _async_read_missing(self, token: str, today: date) -> dict[int, float]:
-        """The prices from ENTSO-E for the days not known yet. A day that is
-        known stays as it is, so its curve never changes source midway."""
+    def _new_days(self, prices: dict[int, float], known: set[str]) -> dict[int, float]:
+        """Of what a source delivered, the days not known yet. A day that is
+        known stays as it is, so its curve never changes source midway; a
+        day without its first quarter-hour is left for a later read."""
+        days: dict[str, dict[int, float]] = {}
+        for start, price in prices.items():
+            days.setdefault(self._day_of(start), {})[start] = price
+        fresh: dict[int, float] = {}
+        for day, values in days.items():
+            midnight = dt_util.start_of_local_day(datetime.combine(date.fromisoformat(day), datetime.min.time()))
+            if day not in known and int(midnight.timestamp()) in values:
+                fresh.update(values)
+        return fresh
+
+    async def _async_read_from(self, source: str, today: date) -> dict[int, float]:
+        """The prices of today and tomorrow as one source has them."""
+        if source == SOURCE_ENERGY_CHARTS:
+            return await self._async_read_prices(today)
         first = dt_util.start_of_local_day(datetime.combine(today, datetime.min.time()))
         last = dt_util.start_of_local_day(datetime.combine(today + timedelta(days=2), datetime.min.time()))
-        prices = await async_read_prices(async_get_clientsession(self.hass), token, first, last)
-        known = {self._day_of(start) for start in self._prices}
-        return {start: price for start, price in prices.items() if self._day_of(start) not in known}
-
-    async def _async_fall_back(self, today: date) -> dict[int, float]:
-        """What the second source has while the first cannot be read: empty
-        without a token, or where it does not help either."""
-        if not self.entsoe_token:
-            return {}
+        session = async_get_clientsession(self.hass)
+        if source == SOURCE_SMARD:
+            return await async_read_smard(session, first, last)
         try:
-            fresh = await self._async_read_missing(self.entsoe_token, today)
-        except EntsoeTokenError:
-            self.issues.raise_now("entsoe_token_refused", {"host": "transparency.entsoe.eu"})
-            return {}
-        except EntsoeError as err:
-            _LOGGER.debug("Day-ahead prices could not be read from ENTSO-E either: %s", err)
-            return {}
-        self.issues.clear("entsoe_token_refused")
-        return fresh
+            return await async_read_entsoe(session, self.entsoe_token or "", first, last)
+        except EntsoeError:
+            raise
+        except Exception as err:
+            # Its text could repeat the address, and with it the token.
+            raise EntsoeError(type(err).__name__) from None
+
+    def _sources_to_ask(self) -> list[str]:
+        """The chosen sources in their order; ENTSO-E only with a token."""
+        names = [SOURCE_NAMES[key] for key in self.source_keys]
+        return [name for name in names if name != SOURCE_ENTSOE or self.entsoe_token]
+
+    async def _async_read_due(self, today: date) -> tuple[dict[int, float], dict[str, str], Exception | None]:
+        """Ask the sources in their order until today's prices are there.
+        Returns the new prices, the source of each new day, and the first
+        error where it left a gap: none of the sources answered, or none
+        of those that did has today's prices."""
+        fresh: dict[int, float] = {}
+        origin: dict[str, str] = {}
+        errors: list[Exception] = []
+        answered = False
+        known = {self._day_of(start) for start in self._prices}
+        for source in self._sources_to_ask():
+            try:
+                prices = await self._async_read_from(source, today)
+            except EntsoeTokenError as err:
+                self.issues.raise_now("entsoe_token_refused", {"host": "transparency.entsoe.eu"})
+                errors.append(err)
+                continue
+            except Exception as err:
+                _LOGGER.debug("Day-ahead prices could not be read from %s: %s", source, err)
+                errors.append(err)
+                continue
+            if source == SOURCE_ENTSOE:
+                self.issues.clear("entsoe_token_refused")
+            answered = True
+            new = self._new_days(prices, known)
+            fresh.update(new)
+            days = {self._day_of(start) for start in new}
+            origin.update(dict.fromkeys(days, source))
+            known |= days
+            if today.isoformat() in known:
+                break
+        gap = not answered or today.isoformat() not in known
+        return fresh, origin, errors[0] if errors and gap else None
 
     async def _async_read_prices(self, today: date) -> dict[int, float]:
         """The prices of today and tomorrow. Where the source refuses the
@@ -238,24 +306,17 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         failed: Exception | None = None
         if self._prices_due(now):
-            source = SOURCE_ENERGY_CHARTS
-            try:
-                fresh = await self._async_read_prices(now.date())
-            except Exception as err:
-                failed = err
-                source = SOURCE_ENTSOE
-                fresh = await self._async_fall_back(now.date())
-            if failed is not None and not fresh:
-                self.issues.failure("spot_unreachable", {"host": "api.energy-charts.info"})
-                _LOGGER.debug("Day-ahead prices could not be read, keeping the ones already known: %s", failed)
+            fresh, origin, failed = await self._async_read_due(now.date())
+            if failed is not None:
+                hosts = ", ".join(SOURCE_HOSTS[source] for source in self._sources_to_ask())
+                self.issues.failure("spot_unreachable", {"host": hosts})
+                _LOGGER.debug("Day-ahead prices could not be read from any source, keeping the ones already known")
             else:
                 self.issues.clear("spot_unreachable")
-                merged = self._current({**self._prices, **fresh})
-                changed = changed or merged != self._prices
-                self._prices = merged
-                self._sources = self._current_sources(
-                    {**self._sources, **{self._day_of(start): source for start in fresh}}
-                )
+            merged = self._current({**self._prices, **fresh})
+            changed = changed or merged != self._prices
+            self._prices = merged
+            self._sources = self._current_sources({**self._sources, **origin})
 
         if changed:
             await self._store.async_save({"prices": self._prices, "rates": self._rates, "sources": self._sources})

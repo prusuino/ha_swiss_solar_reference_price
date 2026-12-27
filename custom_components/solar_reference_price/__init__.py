@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_ENTSOE_TOKEN, CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
 from .coordinator import SolarReferencePriceCoordinator
-from .spot import SpotPriceCoordinator, spot_store
+from .spot import SpotPriceCoordinator, chosen_sources, spot_store
 from .issues import async_clear_entry_issues
 
 type SolarReferencePriceConfigEntry = ConfigEntry[SolarReferencePriceCoordinator]
@@ -48,13 +48,17 @@ async def _async_update_listener(hass: HomeAssistant, entry: SolarReferencePrice
     listeners is all it takes. The CSV data is not affected by an option
     change, so nothing is downloaded again either. Only a change of the
     remuneration rule needs a reload: it adds or drops the spot prices. So
-    does a new ENTSO-E token on the spot rule, to be tried at once.
+    do a new ENTSO-E token and another choice of price sources on the spot
+    rule, to be tried at once.
     """
     coordinator = entry.runtime_data
     if entry.options.get(CONF_REMUNERATION, REMUNERATION_QUARTERLY) != coordinator.remuneration:
         hass.config_entries.async_schedule_reload(entry.entry_id)
         return
-    if coordinator.spot is not None and entry.options.get(CONF_ENTSOE_TOKEN) != coordinator.spot.entsoe_token:
+    if coordinator.spot is not None and (
+        entry.options.get(CONF_ENTSOE_TOKEN) != coordinator.spot.entsoe_token
+        or chosen_sources(entry.options) != coordinator.spot.source_keys
+    ):
         hass.config_entries.async_schedule_reload(entry.entry_id)
         return
     coordinator.async_update_listeners()

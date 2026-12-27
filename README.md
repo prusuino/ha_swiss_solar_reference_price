@@ -17,7 +17,7 @@ A Home Assistant custom integration that tracks the Swiss **reference market pri
 ## Highlights
 
 - **Your feed-in price, computed**: the higher of reference and minimum price plus the guarantee-of-origin surcharge, in CHF/kWh
-- **Ready for the spot rule from 2027**: the day-ahead spot price of the quarter-hour, with the price curve for today and tomorrow, and an optional second price source
+- **Ready for the spot rule from 2027**: the day-ahead spot price of the quarter-hour, with the price curve for today and tomorrow, from up to three sources of your choice
 - **The official quarterly price**: the SFOE reference market price for photovoltaics in Rp/kWh, with the quarter it belongs to
 - **Two numbers to match your grid operator**: minimum price and guarantee-of-origin surcharge, changeable at any time
 - **Looks after itself**: the source is checked every 6 hours (hourly after a failed read), with diagnostic sensors and a repair notice
@@ -69,7 +69,7 @@ On the spot rule the feed-in price sensor has these additional attributes:
 | `exchange_rate`, `exchange_rate_date` | The EUR rate used and the day it is from (weekends and public holidays: the last working day) |
 | `raw_today`, `raw_tomorrow` | The price curve, one entry per quarter-hour with `start`, `end` and `value` (surcharge included). Tomorrow's prices appear in the early afternoon; until then `raw_tomorrow` is empty |
 | `prices_until` | How far the published prices reach |
-| `price_source` | Where today's prices are from: `Energy-Charts` or `ENTSO-E` (see [below](https://github.com/prusuino/ha_swiss_solar_reference_price#a-second-price-source-entso-e)) |
+| `price_source` | Where today's prices are from: `Energy-Charts`, `SMARD` or `ENTSO-E` (see [Price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources)) |
 | `premium_quarter`, `premium_chf_kwh` | What the minimum remuneration added per kWh in the latest published quarter (see below) |
 
 What to know about it:
@@ -77,16 +77,26 @@ What to know about it:
 - **The minimum remuneration is not in the value.** For plants below 150 kW the ordinance (Art. 12a) keeps a minimum, 6 Rp/kWh for photovoltaics below 30 kW. It is settled per quarter: if the quarter's reference market price ends up below the minimum, the difference is paid on top. That difference is only known once the SFOE has published the quarter, so the sensor shows the spot price without it; `premium_chf_kwh` tells you what it was for the latest published quarter, worked out from the minimum price you entered.
 - **Only without another agreement.** A grid operator that pays its own feed-in tariff is not covered by this rule; stay on the quarterly calculation or use your operator's figures then.
 - **Tomorrow's rate.** A day's prices are converted with that day's EUR rate. Until it is published (shortly after noon on working days) the last known rate is used, so tomorrow's curve and this morning's values can still move in the fourth decimal.
-- **Sources.** The day-ahead prices come from [Energy-Charts](https://www.energy-charts.info) (Fraunhofer ISE, licence CC BY 4.0), the EUR rate from the Swiss National Bank's feed of daily rates. Both are read without an account and sparingly: the prices once in the morning and again from 13:00 until tomorrow's are out, the rate until the one of the day is there. Your grid operator settles with its own exchange data, so small differences are possible. What was read is stored: while the prices cannot be read, the ones already known keep applying, also after a restart; after that the feed-in price has no value, unless you have set up the second source below. An installation on the quarterly rule contacts none of these sources.
+- **Sources.** The day-ahead prices come from the [price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources) you chose, by default Energy-Charts and, while it cannot be read, SMARD. The EUR rate comes from the Swiss National Bank's feed of daily rates. They are read sparingly: the prices once in the morning and again from 13:00 until tomorrow's are out, the rate until the one of the day is there. Your grid operator settles with its own exchange data, so small differences are possible. What was read is stored: while the prices cannot be read, the ones already known keep applying, also after a restart; after that the feed-in price has no value. An installation on the quarterly rule contacts none of these sources.
 
-### A second price source: ENTSO-E
+### Price sources
 
-If Energy-Charts is down for longer than the stored prices reach, the prices can come from the [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) instead. This is optional and needs a token of your own:
+On the spot rule the day-ahead prices can come from three sources. The setup and **Configure** dialogs ask which of them you want and in which order (*First*, *Second* and *Third price source*; *None* leaves a place empty):
+
+| Source | Account | By default |
+|---|---|---|
+| [Energy-Charts](https://www.energy-charts.info) (Fraunhofer ISE, licence CC BY 4.0) | none | first source |
+| [SMARD](https://www.smard.de) (Bundesnetzagentur, Germany's Federal Network Agency; credited as "Bundesnetzagentur \| SMARD.de") | none | second source |
+| [ENTSO-E Transparency Platform](https://transparency.entsoe.eu) | your own token | not used |
+
+The first source is asked. The next one is asked only while the one before it cannot be read or has no prices for today, and only for the days still missing. A day that is known is not changed, so a day's curve never mixes sources. A source you did not choose is never contacted. The attribute `price_source` shows where today's prices are from.
+
+For ENTSO-E you need a token of your own:
 
 1. Create a free account on the platform and request access to its web API as described there. Once you have it, generate the token in your account settings.
-2. Enter it as **ENTSO-E token** in the setup or **Configure** dialog. A token that the platform refuses is rejected right there.
+2. Choose ENTSO-E as one of the price sources and enter the token as **ENTSO-E token**. A token that the platform refuses is rejected right there.
 
-Energy-Charts stays the first source. ENTSO-E is asked only while Energy-Charts cannot be read, and only for the days still missing; a day already known is not changed. Prices published by the hour are spread over its four quarter-hours, so the curve keeps its resolution. The token is stored in your Home Assistant, sent to ENTSO-E only and left out of the diagnostics download. If it is refused later on, a notice appears under **Settings → Repairs**.
+Prices that ENTSO-E publishes by the hour are spread over the four quarter-hours, so the curve keeps its resolution. The token is stored in your Home Assistant, sent to ENTSO-E only and left out of the diagnostics download. If it is refused later on, a notice appears under **Settings → Repairs**.
 
 ## Example: using `sensor.solar_reference_price_feedin_price_<id>` in a cost calculation
 
@@ -159,12 +169,12 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 
 1. Go to **Settings → Devices & Services → Add Integration**.
 2. Search for **"Swiss Solar Reference Price (SFOE)"**.
-3. Choose how the feed-in price is worked out (quarterly reference market price, or the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)) and enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies. The **ENTSO-E token** is optional and only used on the spot rule (see [A second price source](https://github.com/prusuino/ha_swiss_solar_reference_price#a-second-price-source-entso-e)).
+3. Choose how the feed-in price is worked out (quarterly reference market price, or the [spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)) and enter your **minimum price** and **guarantee-of-origin surcharge** (both in Rp/kWh, 0–50) — defaults are 6 and 2 Rp/kWh, matching common grid-operator practice, but adjust to whatever your own grid operator applies. The three **price sources** and the **ENTSO-E token** only matter on the spot rule (see [Price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources)).
 4. Done — the entities above appear immediately, and the two price parameters can be changed later either via the integration's **Configure** dialog or directly through the `number.solar_reference_price_min_price_<id>` / `number.solar_reference_price_goo_surcharge_<id>` entities (e.g. from a dashboard). Either way the feed-in price is recalculated immediately, without reloading the integration or downloading the CSV again.
 
 ## Removal
 
-1. **Settings → Devices & services → Swiss Solar Reference Price (SFOE)**, open the entry's menu (⋮) and choose **Delete**. The entities, their history and the device go with the entry, as do the two price parameters and the ENTSO-E token stored in its options.
+1. **Settings → Devices & services → Swiss Solar Reference Price (SFOE)**, open the entry's menu (⋮) and choose **Delete**. The entities, their history and the device go with the entry, as do the two price parameters, the choice of price sources and the ENTSO-E token stored in its options.
 2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/solar_reference_price` instead.
 
 ## Troubleshooting
@@ -175,7 +185,7 @@ The integration is listed in the Marketplace default catalog (formerly the HACS 
 - **The feed-in price is negative.** On the spot rule it can be: the sensor then shows the day-ahead spot price of the present quarter of an hour plus your surcharge (see [The spot rule from 2027](https://github.com/prusuino/ha_swiss_solar_reference_price#the-spot-rule-from-2027)).
 - **The minimum price changes nothing on the spot rule.** The minimum remuneration is settled per quarter and is not in the value; the attribute `premium_chf_kwh` shows what it added in the latest published quarter.
 - **`raw_tomorrow` is empty.** Tomorrow's prices appear in the early afternoon; until then there is nothing to show.
-- **The feed-in price has no value on the spot rule.** The day-ahead prices could not be read and the ones already known have run out. The attribute `prices_until` tells how far the published prices reach. An [ENTSO-E token](https://github.com/prusuino/ha_swiss_solar_reference_price#a-second-price-source-entso-e) adds a second source for such an outage.
+- **The feed-in price has no value on the spot rule.** The day-ahead prices could not be read and the ones already known have run out. The attribute `prices_until` tells how far the published prices reach. This happens only while none of your [price sources](https://github.com/prusuino/ha_swiss_solar_reference_price#price-sources) can be read.
 - **The host and path sensors are missing.** A new installation starts with these two diagnostic sensors disabled; enable them on the device page under **Settings → Devices & services**.
 - **My entity ids look different from the ones here.** Installs set up with version 1.2.0 or earlier keep the ids they already have (see [What it provides](https://github.com/prusuino/ha_swiss_solar_reference_price#what-it-provides)).
 - **Something else.** Attach the entry's **Download diagnostics** file to an [issue](https://github.com/prusuino/ha_swiss_solar_reference_price/issues).

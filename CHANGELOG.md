@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0 — 2026-12-27
+
+- **New: SMARD as a price source without an account.** On the spot rule the day-ahead prices are read from SMARD, the electricity market platform of Germany's Federal Network Agency, while Energy-Charts cannot be read. It delivers the Swiss prices by the quarter-hour and needs no token.
+- **New: choose your price sources and their order.** The setup and **Configure** dialogs have three new fields, *First*, *Second* and *Third price source*, each with Energy-Charts, SMARD, ENTSO-E or *None*. A source you do not choose is never contacted.
+- **What changes for an existing installation on the spot rule:** SMARD is added as the second source, so `www.smard.de` is contacted while Energy-Charts cannot be read. If you entered an ENTSO-E token in 1.10.0, ENTSO-E stays in use as the third source. Change either in the **Configure** dialog.
+- A day's prices are now always from one source: a day that is known is not changed by a later read.
+- The token is only asked for and checked when ENTSO-E is one of the chosen sources.
+- Not observed yet: at what time of the day SMARD publishes tomorrow's prices. If it is later than Energy-Charts, `raw_tomorrow` fills later while SMARD stands in.
+- Nothing changes on the quarterly rule.
+
 ## 1.10.0 — 2026-12-27
 
 - **New: an optional second source for the spot prices** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), suggested by @roberto-bonuccelli). With your own token, the day-ahead prices come from the ENTSO-E Transparency Platform while Energy-Charts cannot be read. Enter it as *ENTSO-E token* in the setup or **Configure** dialog. Only the days still missing are read from there; currency conversion, negative prices, the quarter-hour curve and all attributes stay as they are.

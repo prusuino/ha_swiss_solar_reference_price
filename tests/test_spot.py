@@ -4,6 +4,7 @@ rate, the sources are asked sparingly, and an entry on the quarterly rule
 never asks them. Every network call is faked."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,7 @@ from custom_components.solar_reference_price.spot import parse_prices, parse_rat
 from .test_coordinator import CSV
 
 ZURICH = ZoneInfo("Europe/Zurich")
+SMARD = re.compile(r"https://www\.smard\.de/.*")
 FEEDIN = "sensor.solar_reference_price_feedin_price_ab12"
 REFERENCE = "sensor.solar_reference_price_ab12"
 MONDAY = "2026-12-14 10:07:00+01:00"
@@ -65,6 +67,7 @@ def serve(mock: AiohttpClientMocker, spot=None, rate=None) -> None:
     mock.get(CSV_URL, text=CSV)
     mock.get(SPOT_URL, json=spot) if spot is not None else mock.get(SPOT_URL, status=503)
     mock.get(RATE_URL, text=rate) if rate is not None else mock.get(RATE_URL, status=503)
+    mock.get(SMARD, status=503)  # the second source without an account; its own tests are in test_smard.py
 
 
 def asked(mock: AiohttpClientMocker, url: str) -> int:

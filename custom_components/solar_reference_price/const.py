@@ -26,11 +26,35 @@ RATE_URL = "https://www.snb.ch/public/rss/en/exchangeRates"
 CONF_ENTSOE_TOKEN = "entsoe_token"
 ENTSOE_URL = "https://web-api.tp.entsoe.eu/api"
 
+SMARD_URL = "https://www.smard.de/app/chart_data/259/DE"
+
+# The sources of the spot prices, as the attribute `price_source` names them.
 SOURCE_ENERGY_CHARTS = "Energy-Charts"
+SOURCE_SMARD = "SMARD"
 SOURCE_ENTSOE = "ENTSO-E"
 SOURCE_CREDITS = {
     SOURCE_ENERGY_CHARTS: "Energy-Charts.info (Fraunhofer ISE), CC BY 4.0",
+    SOURCE_SMARD: "Bundesnetzagentur | SMARD.de",
     SOURCE_ENTSOE: "ENTSO-E Transparency Platform",
+}
+SOURCE_HOSTS = {
+    SOURCE_ENERGY_CHARTS: "api.energy-charts.info",
+    SOURCE_SMARD: "www.smard.de",
+    SOURCE_ENTSOE: "web-api.tp.entsoe.eu",
+}
+
+# Which sources are used, and in which order: stored as a list of these keys.
+# The dialogs ask for it with three fields, the first to the third source.
+CONF_SOURCES = "price_sources"
+SOURCE_FIELDS = ("source_1", "source_2", "source_3")
+KEY_ENERGY_CHARTS = "energy_charts"
+KEY_SMARD = "smard"
+KEY_ENTSOE = "entsoe"
+KEY_NONE = "none"
+SOURCE_NAMES = {
+    KEY_ENERGY_CHARTS: SOURCE_ENERGY_CHARTS,
+    KEY_SMARD: SOURCE_SMARD,
+    KEY_ENTSOE: SOURCE_ENTSOE,
 }
 
 DEFAULT_MIN_PRICE_RP = 6.0

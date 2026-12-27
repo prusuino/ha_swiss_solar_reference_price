@@ -31,7 +31,7 @@ from custom_components.solar_reference_price.diagnostics import async_get_config
 from custom_components.solar_reference_price.entsoe import EntsoeError, parse_document
 
 from .test_coordinator import CSV
-from .test_spot import FEEDIN, ZURICH, asked, prices, rate_feed, setup, spot_entry, travel, zurich  # noqa: F401
+from .test_spot import FEEDIN, SMARD, ZURICH, asked, prices, rate_feed, setup, spot_entry, travel, zurich  # noqa: F401
 
 TOKEN = "11111111-2222-3333-4444-555555555555"
 NOTHING = (
@@ -76,6 +76,7 @@ def serve(mock: AiohttpClientMocker, spot=None, **entsoe) -> None:
     mock.get(CSV_URL, text=CSV)
     mock.get(RATE_URL, text=rate_feed("2026-12-11", 0.9279))
     mock.get(SPOT_URL, json=spot) if spot is not None else mock.get(SPOT_URL, status=503)
+    mock.get(SMARD, status=503)
     mock.get(ENTSOE_URL, **entsoe)
 
 
@@ -217,28 +218,45 @@ async def test_the_dialogs_check_the_token(
     hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich  # noqa: F811
 ) -> None:
     answers = {CONF_REMUNERATION: REMUNERATION_SPOT, CONF_MIN_PRICE_RP: 6, CONF_GOO_SURCHARGE_RP: 2}
+    third = {"source_3": "entsoe"}
     serve(aioclient_mock, spot=prices("2026-12-14"), status=401)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**answers, CONF_ENTSOE_TOKEN: TOKEN})
-    assert (result["type"], result["errors"]) == (FlowResultType.FORM, {CONF_ENTSOE_TOKEN: "token_refused"})
+    flow = result["flow_id"]
+
+    async def errors(answer: dict) -> dict:
+        result = await hass.config_entries.flow.async_configure(flow, {**answers, **answer})
+        assert result["type"] is FlowResultType.FORM
+        return result["errors"]
+
+    assert await errors({**third, CONF_ENTSOE_TOKEN: TOKEN}) == {CONF_ENTSOE_TOKEN: "token_refused"}
+    assert await errors(third) == {CONF_ENTSOE_TOKEN: "token_missing"}
+    assert await errors({"source_3": "none", CONF_ENTSOE_TOKEN: TOKEN}) == {CONF_ENTSOE_TOKEN: "token_unused"}
 
     # an outage of ENTSO-E is no reason to refuse a token
     serve(aioclient_mock, spot=prices("2026-12-14"), status=503)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**answers, CONF_ENTSOE_TOKEN: f" {TOKEN} "})
-    assert result["type"] is FlowResultType.CREATE_ENTRY and result["options"][CONF_ENTSOE_TOKEN] == TOKEN
+    result = await hass.config_entries.flow.async_configure(flow, {**answers, **third, CONF_ENTSOE_TOKEN: f" {TOKEN} "})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"][CONF_ENTSOE_TOKEN] == TOKEN
+    assert result["options"]["price_sources"] == ["energy_charts", "smard", "entsoe"]
     await hass.async_block_till_done()
     entry = result["result"]
 
+    # the Configure dialog shows what is stored, and checks in the same way
     serve(aioclient_mock, spot=prices("2026-12-14"), status=401)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {**answers, CONF_ENTSOE_TOKEN: "wrong"})
+    shown = {str(key): key.default() for key in result["data_schema"].schema if str(key).startswith("source_")}
+    assert shown == {"source_1": "energy_charts", "source_2": "smard", "source_3": "entsoe"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**answers, **third, CONF_ENTSOE_TOKEN: "wrong"}
+    )
     assert result["errors"] == {CONF_ENTSOE_TOKEN: "token_refused"}
-    # an emptied field removes the token
-    result = await hass.config_entries.options.async_configure(result["flow_id"], answers)
+    # without ENTSO-E among the sources and with an emptied field the token is gone
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**answers, "source_3": "none"})
     assert result["type"] is FlowResultType.CREATE_ENTRY and CONF_ENTSOE_TOKEN not in entry.options
+    assert entry.options["price_sources"] == ["energy_charts", "smard"]
     await hass.async_block_till_done()
 
-    # on the quarterly rule the token is kept but not used, so not checked either
+    # on the quarterly rule nothing of it is used, so nothing is checked either
     serve(aioclient_mock, status=401)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
@@ -256,6 +274,15 @@ async def test_a_working_token_is_accepted(
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_REMUNERATION: REMUNERATION_SPOT, CONF_MIN_PRICE_RP: 6, CONF_GOO_SURCHARGE_RP: 2, CONF_ENTSOE_TOKEN: TOKEN},
+        {
+            CONF_REMUNERATION: REMUNERATION_SPOT, CONF_MIN_PRICE_RP: 6, CONF_GOO_SURCHARGE_RP: 2,
+            "source_1": "entsoe", "source_2": "entsoe", "source_3": "energy_charts", CONF_ENTSOE_TOKEN: TOKEN,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["price_sources"] == ["entsoe", "energy_charts"]  # a repeated source counts once
+    await hass.async_block_till_done()
+    # ENTSO-E is the first source here: Energy-Charts is not asked at all
+    feedin = next(state for state in hass.states.async_all("sensor") if "feedin_price" in state.entity_id)
+    assert feedin.attributes["price_source"] == "ENTSO-E"
+    assert asked(aioclient_mock, SPOT_URL) == 0

@@ -8,15 +8,21 @@
           "remuneration": "Wie der Einspeisepreis berechnet wird",
           "min_price_rp": "Mindestpreis (Rp/kWh)",
           "goo_surcharge_rp": "Herkunftsnachweis-Aufschlag (Rp/kWh)",
-          "entsoe_token": "ENTSO-E-Token (freiwillig)"
+          "source_1": "Erste Preisquelle (Spotpreis-Regel)",
+          "source_2": "Zweite Preisquelle",
+          "source_3": "Dritte Preisquelle",
+          "entsoe_token": "ENTSO-E-Token"
         },
         "data_description": {
-          "entsoe_token": "Nur mit der Spotpreis-Regel verwendet: Lässt sich Energy-Charts nicht lesen, kommen die Preise mit diesem Token von der ENTSO-E-Transparenzplattform. Du bekommst ihn kostenlos mit einem Konto dort. Leer lassen, um darauf zu verzichten."
+          "source_1": "Nur mit der Spotpreis-Regel. Gefragt wird die erste Quelle; die nächste nur, solange sich die davor nicht lesen lässt. Energy-Charts und SMARD brauchen kein Konto, ENTSO-E braucht deinen eigenen Token.",
+          "entsoe_token": "Nur nötig, wenn ENTSO-E oben als Preisquelle gewählt ist. Du bekommst ihn kostenlos mit einem Konto auf der ENTSO-E-Transparenzplattform. Sonst leer lassen."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E lehnt diesen Token ab. Prüfe ihn oder lass das Feld leer."
+      "token_refused": "ENTSO-E lehnt diesen Token ab. Prüfe ihn oder wähle andere Preisquellen.",
+      "token_missing": "ENTSO-E ist als Preisquelle gewählt, aber der Token fehlt. Gib ihn ein oder wähle eine andere Quelle.",
+      "token_unused": "Es ist ein Token eingetragen, aber ENTSO-E ist nicht unter den Preisquellen. Wähle ENTSO-E als Quelle oder leere dieses Feld."
     },
     "abort": {
       "single_instance_allowed": "Es kann nur eine Instanz dieser Integration eingerichtet werden."
@@ -30,15 +36,21 @@
           "remuneration": "Wie der Einspeisepreis berechnet wird",
           "min_price_rp": "Mindestpreis (Rp/kWh)",
           "goo_surcharge_rp": "Herkunftsnachweis-Aufschlag (Rp/kWh)",
-          "entsoe_token": "ENTSO-E-Token (freiwillig)"
+          "source_1": "Erste Preisquelle (Spotpreis-Regel)",
+          "source_2": "Zweite Preisquelle",
+          "source_3": "Dritte Preisquelle",
+          "entsoe_token": "ENTSO-E-Token"
         },
         "data_description": {
-          "entsoe_token": "Nur mit der Spotpreis-Regel verwendet: Lässt sich Energy-Charts nicht lesen, kommen die Preise mit diesem Token von der ENTSO-E-Transparenzplattform. Du bekommst ihn kostenlos mit einem Konto dort. Leer lassen, um darauf zu verzichten."
+          "source_1": "Nur mit der Spotpreis-Regel. Gefragt wird die erste Quelle; die nächste nur, solange sich die davor nicht lesen lässt. Energy-Charts und SMARD brauchen kein Konto, ENTSO-E braucht deinen eigenen Token.",
+          "entsoe_token": "Nur nötig, wenn ENTSO-E oben als Preisquelle gewählt ist. Du bekommst ihn kostenlos mit einem Konto auf der ENTSO-E-Transparenzplattform. Sonst leer lassen."
         }
       }
     },
     "error": {
-      "token_refused": "ENTSO-E lehnt diesen Token ab. Prüfe ihn oder lass das Feld leer."
+      "token_refused": "ENTSO-E lehnt diesen Token ab. Prüfe ihn oder wähle andere Preisquellen.",
+      "token_missing": "ENTSO-E ist als Preisquelle gewählt, aber der Token fehlt. Gib ihn ein oder wähle eine andere Quelle.",
+      "token_unused": "Es ist ein Token eingetragen, aber ENTSO-E ist nicht unter den Preisquellen. Wähle ENTSO-E als Quelle oder leere dieses Feld."
     }
   },
   "issues": {
@@ -60,7 +72,7 @@
     },
     "entsoe_token_refused": {
       "title": "Swiss Solar Reference Price: ENTSO-E-Token abgelehnt",
-      "description": "{host} lehnt den Token für die zweite Preisquelle ab. Gib im Dialog «Konfigurieren» einen neuen ein oder leere das Feld. Bis dahin wird nur Energy-Charts verwendet."
+      "description": "{host} lehnt den Token der Preisquelle ENTSO-E ab. Gib im Dialog «Konfigurieren» einen neuen ein oder wähle dort andere Quellen. Bis dahin werden die übrigen Quellen verwendet."
     }
   },
   "entity": {
@@ -109,6 +121,14 @@
       "options": {
         "quarterly": "Referenzmarktpreis des Quartals (Regel bis Ende 2026; ohne intelligenten Zähler bis Ende 2027)",
         "spot": "Day-Ahead-Spotpreis der Viertelstunde (Regel ab 2027)"
+      }
+    },
+    "price_source": {
+      "options": {
+        "energy_charts": "Energy-Charts (Fraunhofer ISE)",
+        "smard": "SMARD (Bundesnetzagentur)",
+        "entsoe": "ENTSO-E (mit eigenem Token)",
+        "none": "Keine"
       }
     }
   }
