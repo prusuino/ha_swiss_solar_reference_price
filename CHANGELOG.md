@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Licence.** The source code is now under the GNU General Public License v3.0 (GPL-3.0). Versions up to and including 1.12.0 stay under the MIT License they were published with.
+- README: the spot rule also fits the dynamic feed-in tariff of BKW.
 
 ## 1.12.0 — 2026-12-30
 
