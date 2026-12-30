@@ -239,7 +239,8 @@ class QuarterCorrection:
                 moved = sum(target.values()) - hours.before_chf
                 # The same total can hide hours at another price: they are compared one by one.
                 differs = any(abs(target[row["start"]] - row["change"]) > SAME_CHF / 50 for row in hours.rows)
-                if apply and (differs or await self._async_pending(quarter, hours)):
+                write = apply and (differs or await self._async_pending(quarter, hours))
+                if write:
                     after = await self._async_remember(quarter, hours, price_chf_kwh)
                     await _async_write(self._hass, hours, quarter, target, after)
                     await self._async_done(quarter, hours)
@@ -254,7 +255,7 @@ class QuarterCorrection:
                         "before_chf": round(hours.before_chf, 2),
                         "after_chf": round(sum(target.values()), 2),
                         "difference_chf": round(moved, 2),
-                        "applied": apply and differs,
+                        "applied": write,
                     }
                 )
             return out

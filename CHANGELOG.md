@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-30
 
 - **New: correct the past quarter in the energy dashboard.** The SFOE publishes the price of a quarter about two weeks after its end; until then the dashboard adds up the compensation at the price of an earlier quarter. The new action *Correct the compensation of a quarter* (`solar_reference_price.correct_quarter`) works the quarter out again, hour by hour, with the published price. Without *Apply* it only shows what would change. *Undo a correction* (`solar_reference_price.undo_correction`) gives the quarter back its first figures. Everything goes through Home Assistant's own statistics functions, the database is not touched by hand. The need was described by @gadget in the Home Assistant forum.
 
