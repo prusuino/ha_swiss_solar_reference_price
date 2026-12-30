@@ -114,6 +114,36 @@
     },
     "spot_unreachable": {
       "message": "Les prix day-ahead n'ont pas pu être lus: {error}"
+    },
+    "quarter_invalid": {
+      "message": "« {quarter} » n'est pas un trimestre. Écrivez par exemple Q3 2026."
+    },
+    "not_published": {
+      "message": "L'OFEN n'a pas encore publié de prix pour {quarter}. Le dernier est celui de {latest}."
+    },
+    "no_prices": {
+      "message": "Les prix de marché de référence n'ont pas encore été lus. Réessayez plus tard."
+    },
+    "spot_quarter": {
+      "message": "{quarter} suit la règle du prix spot : chaque heure a été calculée avec son propre prix, il n'y a rien à corriger."
+    },
+    "not_loaded": {
+      "message": "L'intégration n'est pas configurée ou pas chargée."
+    },
+    "no_feed_in": {
+      "message": "Aucune injection du tableau de bord Énergie n'utilise le prix d'injection de cette intégration. Choisissez-le comme prix de l'énergie injectée."
+    },
+    "no_statistics": {
+      "message": "Les statistiques ne contiennent pas de rétribution pour {quarter} ({statistic})."
+    },
+    "wrong_currency": {
+      "message": "La rétribution est comptée en {currency}, pas en CHF."
+    },
+    "nothing_to_undo": {
+      "message": "Aucune correction n'est enregistrée pour {quarter}."
+    },
+    "not_arrived": {
+      "message": "La correction de {quarter} a été envoyée au Recorder, mais les statistiques de {statistic} ne la montrent pas. Relancez la même action ; elle répare aussi une correction interrompue."
     }
   },
   "selector": {
@@ -129,6 +159,40 @@
         "smard": "SMARD (Bundesnetzagentur)",
         "entsoe": "ENTSO-E (avec ton propre jeton)",
         "none": "Aucune"
+      }
+    }
+  },
+  "services": {
+    "correct_quarter": {
+      "name": "Recalculer la rétribution d'un trimestre",
+      "description": "Recalcule la rétribution de l'injection d'un trimestre passé dans le tableau de bord Énergie, avec le prix de marché de référence publié par l'OFEN. Sans « Appliquer », l'action montre seulement ce qui changerait.",
+      "fields": {
+        "quarter": {
+          "name": "Trimestre",
+          "description": "Le trimestre, par exemple Q3 2026. Vide : le dernier publié."
+        },
+        "apply": {
+          "name": "Appliquer",
+          "description": "Écrire la correction dans les statistiques. Désactivé : aperçu seulement."
+        },
+        "min_price_rp": {
+          "name": "Prix minimum",
+          "description": "Seulement si un autre prix minimum s'appliquait ce trimestre-là. Vide : celui qui est réglé."
+        },
+        "goo_surcharge_rp": {
+          "name": "Supplément pour la garantie d'origine",
+          "description": "Seulement si un autre supplément s'appliquait ce trimestre-là. Vide : celui qui est réglé."
+        }
+      }
+    },
+    "undo_correction": {
+      "name": "Annuler une correction",
+      "description": "Rend à un trimestre recalculé la rétribution qu'il avait avant la première correction.",
+      "fields": {
+        "quarter": {
+          "name": "Trimestre",
+          "description": "Le trimestre recalculé, par exemple Q3 2026."
+        }
       }
     }
   }

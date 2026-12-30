@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New: correct the past quarter in the energy dashboard.** The SFOE publishes the price of a quarter about two weeks after its end; until then the dashboard adds up the compensation at the price of an earlier quarter. The new action *Correct the compensation of a quarter* (`solar_reference_price.correct_quarter`) works the quarter out again, hour by hour, with the published price. Without *Apply* it only shows what would change. *Undo a correction* (`solar_reference_price.undo_correction`) gives the quarter back its first figures. Everything goes through Home Assistant's own statistics functions, the database is not touched by hand. The need was described by @gadget in the Home Assistant forum.
+
 ## 1.11.2 — 2026-12-27
 
 - **Fixed: a wrong EUR rate on the spot rule since 1.11.1** ([#3](https://github.com/prusuino/ha_swiss_solar_reference_price/issues/3), reported by @roberto-bonuccelli). The rate of about a week ago was used under the date of the latest one, so the feed-in price was off by the change of the rate since then, about 1 % on 27 December. The Swiss National Bank's feed holds the rates of several days, and the integration took the day of publication for the day of the rate.

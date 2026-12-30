@@ -3,15 +3,25 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_ENTSOE_TOKEN, CONF_REMUNERATION, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
+from .const import CONF_ENTSOE_TOKEN, CONF_REMUNERATION, DOMAIN, REMUNERATION_QUARTERLY, REMUNERATION_SPOT
 from .coordinator import SolarReferencePriceCoordinator
 from .spot import SpotPriceCoordinator, chosen_sources, spot_store
+from .correction import correction_store
 from .issues import async_clear_entry_issues
+from .services import async_register
 
 type SolarReferencePriceConfigEntry = ConfigEntry[SolarReferencePriceCoordinator]
 
 PLATFORMS = ["sensor", "number"]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_register(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> bool:
@@ -72,5 +82,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: SolarReferencePriceConf
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SolarReferencePriceConfigEntry) -> None:
-    """Delete what the entry stored (the spot prices and rates)."""
+    """Delete what the entry stored (the spot prices and rates, and what corrected quarters held before)."""
     await spot_store(hass, entry.entry_id).async_remove()
+    await correction_store(hass, entry.entry_id).async_remove()

@@ -114,6 +114,36 @@
     },
     "spot_unreachable": {
       "message": "Die Day-Ahead-Preise liessen sich nicht lesen: {error}"
+    },
+    "quarter_invalid": {
+      "message": "«{quarter}» ist kein Quartal. Schreibweise: Q3 2026."
+    },
+    "not_published": {
+      "message": "Für {quarter} hat das BFE noch keinen Preis veröffentlicht. Der neuste ist der von {latest}."
+    },
+    "no_prices": {
+      "message": "Die Referenzmarktpreise sind noch nicht gelesen. Bitte später nochmals versuchen."
+    },
+    "spot_quarter": {
+      "message": "{quarter} läuft nach der Spotpreis-Regel: Jede Stunde wurde mit ihrem eigenen Preis gerechnet, es gibt nichts zu korrigieren."
+    },
+    "not_loaded": {
+      "message": "Die Integration ist nicht eingerichtet oder nicht geladen."
+    },
+    "no_feed_in": {
+      "message": "Keine Netzeinspeisung im Energie-Dashboard verwendet den Einspeisepreis dieser Integration. Wähle ihn dort als Preis der eingespeisten Energie."
+    },
+    "no_statistics": {
+      "message": "Die Statistik enthält für {quarter} keine Vergütung ({statistic})."
+    },
+    "wrong_currency": {
+      "message": "Die Vergütung wird in {currency} gezählt, nicht in CHF."
+    },
+    "nothing_to_undo": {
+      "message": "Für {quarter} ist keine Korrektur gespeichert."
+    },
+    "not_arrived": {
+      "message": "Die Korrektur von {quarter} ging an den Recorder, aber die Statistik von {statistic} zeigt sie nicht. Führe die gleiche Aktion nochmals aus; sie repariert auch eine abgebrochene Korrektur."
     }
   },
   "selector": {
@@ -129,6 +159,40 @@
         "smard": "SMARD (Bundesnetzagentur)",
         "entsoe": "ENTSO-E (mit eigenem Token)",
         "none": "Keine"
+      }
+    }
+  },
+  "services": {
+    "correct_quarter": {
+      "name": "Vergütung eines Quartals nachrechnen",
+      "description": "Rechnet die Einspeisevergütung eines vergangenen Quartals im Energie-Dashboard neu, mit dem Referenzmarktpreis, den das BFE dafür veröffentlicht hat. Ohne «Anwenden» wird nur gezeigt, was sich ändern würde.",
+      "fields": {
+        "quarter": {
+          "name": "Quartal",
+          "description": "Das Quartal, zum Beispiel Q3 2026. Leer: das zuletzt veröffentlichte."
+        },
+        "apply": {
+          "name": "Anwenden",
+          "description": "Die Korrektur in die Statistik schreiben. Aus: nur Vorschau."
+        },
+        "min_price_rp": {
+          "name": "Mindestpreis",
+          "description": "Nur wenn in diesem Quartal ein anderer Mindestpreis galt. Leer: der eingestellte."
+        },
+        "goo_surcharge_rp": {
+          "name": "HKN-Zuschlag",
+          "description": "Nur wenn in diesem Quartal ein anderer Zuschlag galt. Leer: der eingestellte."
+        }
+      }
+    },
+    "undo_correction": {
+      "name": "Korrektur rückgängig machen",
+      "description": "Gibt einem nachgerechneten Quartal die Vergütung zurück, die vor der ersten Korrektur dort stand.",
+      "fields": {
+        "quarter": {
+          "name": "Quartal",
+          "description": "Das nachgerechnete Quartal, zum Beispiel Q3 2026."
+        }
       }
     }
   }

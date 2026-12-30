@@ -114,6 +114,36 @@
     },
     "spot_unreachable": {
       "message": "Non è stato possibile leggere i prezzi day-ahead: {error}"
+    },
+    "quarter_invalid": {
+      "message": "«{quarter}» non è un trimestre. Scrivilo ad esempio così: Q3 2026."
+    },
+    "not_published": {
+      "message": "L'UFE non ha ancora pubblicato un prezzo per {quarter}. L'ultimo è quello di {latest}."
+    },
+    "no_prices": {
+      "message": "I prezzi di mercato di riferimento non sono ancora stati letti. Riprova più tardi."
+    },
+    "spot_quarter": {
+      "message": "{quarter} segue la regola del prezzo spot: ogni ora è stata calcolata con il proprio prezzo, non c'è nulla da correggere."
+    },
+    "not_loaded": {
+      "message": "L'integrazione non è configurata o non è caricata."
+    },
+    "no_feed_in": {
+      "message": "Nessuna immissione nella dashboard Energia usa il prezzo di immissione di questa integrazione. Sceglilo come prezzo dell'energia immessa in rete."
+    },
+    "no_statistics": {
+      "message": "Le statistiche non contengono una rimunerazione per {quarter} ({statistic})."
+    },
+    "wrong_currency": {
+      "message": "La rimunerazione è contata in {currency}, non in CHF."
+    },
+    "nothing_to_undo": {
+      "message": "Nessuna correzione è salvata per {quarter}."
+    },
+    "not_arrived": {
+      "message": "La correzione di {quarter} è stata inviata al Recorder, ma le statistiche di {statistic} non la mostrano. Esegui di nuovo la stessa azione; ripara anche una correzione interrotta."
     }
   },
   "selector": {
@@ -129,6 +159,40 @@
         "smard": "SMARD (Bundesnetzagentur)",
         "entsoe": "ENTSO-E (con il tuo token)",
         "none": "Nessuna"
+      }
+    }
+  },
+  "services": {
+    "correct_quarter": {
+      "name": "Ricalcolare la rimunerazione di un trimestre",
+      "description": "Ricalcola la rimunerazione dell'immissione di un trimestre passato nella dashboard Energia, con il prezzo di mercato di riferimento pubblicato dall'UFE. Senza «Applica» mostra solo che cosa cambierebbe.",
+      "fields": {
+        "quarter": {
+          "name": "Trimestre",
+          "description": "Il trimestre, ad esempio Q3 2026. Vuoto: l'ultimo pubblicato."
+        },
+        "apply": {
+          "name": "Applica",
+          "description": "Scrivere la correzione nelle statistiche. Disattivato: solo anteprima."
+        },
+        "min_price_rp": {
+          "name": "Prezzo minimo",
+          "description": "Solo se in quel trimestre valeva un altro prezzo minimo. Vuoto: quello impostato."
+        },
+        "goo_surcharge_rp": {
+          "name": "Supplemento per la garanzia di origine",
+          "description": "Solo se in quel trimestre valeva un altro supplemento. Vuoto: quello impostato."
+        }
+      }
+    },
+    "undo_correction": {
+      "name": "Annullare una correzione",
+      "description": "Restituisce a un trimestre ricalcolato la rimunerazione che aveva prima della prima correzione.",
+      "fields": {
+        "quarter": {
+          "name": "Trimestre",
+          "description": "Il trimestre ricalcolato, ad esempio Q3 2026."
+        }
       }
     }
   }

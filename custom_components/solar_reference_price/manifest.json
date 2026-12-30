@@ -2,6 +2,7 @@
   "domain": "solar_reference_price",
   "name": "Swiss Solar Reference Price (SFOE)",
   "categories": ["energy.energy_prices", "energy.solar_batteries"],
+  "after_dependencies": ["energy", "recorder"],
   "codeowners": ["@prusuino"],
   "config_flow": true,
   "documentation": "https://github.com/prusuino/ha_swiss_solar_reference_price",

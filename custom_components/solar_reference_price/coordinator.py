@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CSV_URL, DOMAIN, RETRY_INTERVAL, UPDATE_INTERVAL
 
+from .correction import Quarter, QuarterCorrection, parse_quarter
 from .issues import IssueReporter
 
 if TYPE_CHECKING:
@@ -40,6 +41,9 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # with, and the spot prices where that rule needs them.
         self.remuneration: str | None = None
         self.spot: SpotPriceCoordinator | None = None
+        # Every published quarter (year, number) -> Rp/kWh, for the correction of a past one.
+        self.quarter_prices: dict[Quarter, float] = {}
+        self.correction = QuarterCorrection(hass, entry.entry_id)
 
     async def _async_update_data(self) -> dict[str, Any]:
         # After a failed read the next one comes sooner than the usual six hours.
@@ -76,6 +80,9 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 }
                 for r in rows
             ]
+            quarter_prices = {
+                parse_quarter(f"{r['Period']} {r['Year']}"): round(float(r["Price_pv_CHF_MWh"]) / 10, 2) for r in rows
+            }
             latest = rows[-1]
             # Converted inside the guard as well: a row that passed the
             # comprehension above cannot fail here, but keeping every access
@@ -91,6 +98,7 @@ class SolarReferencePriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self.issues.clear("unreadable")
+        self.quarter_prices = quarter_prices
 
         return {
             "quarter": history[-1]["quarter"],

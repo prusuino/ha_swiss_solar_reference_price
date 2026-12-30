@@ -22,6 +22,7 @@ A Home Assistant custom integration that tracks the Swiss **reference market pri
 - **Two numbers to match your grid operator**: minimum price and guarantee-of-origin surcharge, changeable at any time
 - **Looks after itself**: the source is checked every 6 hours (hourly after a failed read), with diagnostic sensors and a repair notice
 - **Stable entity ids**: the same in every Home Assistant language
+- **Corrects the past quarter**: once the price is published, the compensation in the energy dashboard is worked out again, with a preview and a way back
 
 ![Example dashboard with the reference market price, the computed feed-in price, the two adjustable numbers and the quarterly history](docs/dashboard.png)
 
@@ -113,6 +114,61 @@ template:
           {% set feed_in_w = states('sensor.grid_export_power') | float(0) %}
           {% set price = states('sensor.solar_reference_price_feedin_price_<id>') | float(0) %}
           {{ ((max(feed_in_w, 0) / 1000) * price) | round(6) }}
+```
+
+## Correcting a past quarter
+
+The SFOE publishes the price of a quarter about two weeks after its end. Until then the feed-in price is that of an earlier quarter, and the energy dashboard has already added up your compensation with it. Two actions put that right (**Developer tools → Actions**):
+
+| Action | What it does |
+|---|---|
+| `solar_reference_price.correct_quarter` | Works the quarter out again, hour by hour: the energy you fed in times the price published for that quarter. **Without `apply: true` it only shows what would change.** |
+| `solar_reference_price.undo_correction` | Gives a corrected quarter back the figures it held before its first correction. |
+
+First look, then write:
+
+```yaml
+action: solar_reference_price.correct_quarter
+data:
+  quarter: Q3 2026 # leave it out for the latest published quarter
+  apply: false
+```
+
+The answer names the price used, the energy, the compensation before and after, and the difference in CHF. When it looks right, run it again with `apply: true`.
+
+| Field | Meaning |
+|---|---|
+| `quarter` | The quarter, such as `Q3 2026`. Empty: the latest published one |
+| `apply` | Write the correction. Off by default |
+| `min_price_rp`, `goo_surcharge_rp` | Only if another minimum price or surcharge applied in that quarter. Empty: the ones that are set |
+
+What to know about it:
+
+- **The energy dashboard has to use the feed-in price sensor of this integration** as the price of the energy returned to the grid (*Use an entity with current price*). That tells the integration which statistics belong to it; no others are touched.
+- **It works with what the dashboard counted.** Hours for which no compensation was recorded, for example before the price was set in the dashboard, are not added; `energy_without_compensation_kwh` tells how much energy that is.
+- **Only the statistics change**, and with them the energy dashboard. The state of the compensation sensor, a running total since it was last reset, stays as it is.
+- **It can be repeated.** Running it twice changes nothing the second time, and it repairs a correction that broke off, for example because of a power cut.
+- **On the spot rule** quarters from 2027 on need no correction, every hour has its own price. The quarters until the end of 2026 can still be corrected.
+- Only administrators can run the two actions. Make a backup before the first correction, as before any change to your history.
+
+To have it done by itself as soon as a new quarter is published:
+
+```yaml
+alias: Correct the feed-in compensation of the past quarter
+triggers:
+  - trigger: state
+    entity_id: sensor.solar_reference_price_diagnostics_quarter_<id>
+    not_from: ["unknown", "unavailable"]
+    not_to: ["unknown", "unavailable"]
+actions:
+  - action: solar_reference_price.correct_quarter
+    data:
+      apply: true
+    response_variable: result
+  - action: persistent_notification.create
+    data:
+      title: Feed-in compensation {{ result.quarter }}
+      message: "Difference: {{ result.corrections | sum(attribute='difference_chf') | round(2) }} CHF"
 ```
 
 ## Automations

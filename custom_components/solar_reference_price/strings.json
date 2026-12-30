@@ -114,6 +114,36 @@
     },
     "spot_unreachable": {
       "message": "The day-ahead prices could not be read: {error}"
+    },
+    "quarter_invalid": {
+      "message": "\"{quarter}\" is not a quarter. Write it like Q3 2026."
+    },
+    "not_published": {
+      "message": "The SFOE has not published a price for {quarter}. The latest one is {latest}."
+    },
+    "no_prices": {
+      "message": "The reference market prices have not been read yet. Try again later."
+    },
+    "spot_quarter": {
+      "message": "{quarter} is on the spot rule: every hour was priced with its own price, there is nothing to correct."
+    },
+    "not_loaded": {
+      "message": "The integration is not set up or not loaded."
+    },
+    "no_feed_in": {
+      "message": "No grid export in the energy dashboard uses the feed-in price sensor of this integration. Choose it there as the price of the energy returned to the grid."
+    },
+    "no_statistics": {
+      "message": "The statistics hold no compensation for {quarter} ({statistic})."
+    },
+    "wrong_currency": {
+      "message": "The compensation is counted in {currency}, not in CHF."
+    },
+    "nothing_to_undo": {
+      "message": "No correction is stored for {quarter}."
+    },
+    "not_arrived": {
+      "message": "The correction of {quarter} was sent to the recorder, but the statistics of {statistic} do not show it. Run the same action again; it also repairs a correction that broke off."
     }
   },
   "selector": {
@@ -129,6 +159,40 @@
         "smard": "SMARD (Bundesnetzagentur)",
         "entsoe": "ENTSO-E (with your own token)",
         "none": "None"
+      }
+    }
+  },
+  "services": {
+    "correct_quarter": {
+      "name": "Correct the compensation of a quarter",
+      "description": "Works out the feed-in compensation of a past quarter again in the energy dashboard, with the reference market price the SFOE published for it. Without \"Apply\" it only shows what would change.",
+      "fields": {
+        "quarter": {
+          "name": "Quarter",
+          "description": "The quarter, such as Q3 2026. Empty: the latest published one."
+        },
+        "apply": {
+          "name": "Apply",
+          "description": "Write the correction to the statistics. Off: preview only."
+        },
+        "min_price_rp": {
+          "name": "Minimum price",
+          "description": "Only if another minimum price applied in that quarter. Empty: the one that is set."
+        },
+        "goo_surcharge_rp": {
+          "name": "Guarantee-of-origin surcharge",
+          "description": "Only if another surcharge applied in that quarter. Empty: the one that is set."
+        }
+      }
+    },
+    "undo_correction": {
+      "name": "Undo a correction",
+      "description": "Gives a corrected quarter back the compensation it held before its first correction.",
+      "fields": {
+        "quarter": {
+          "name": "Quarter",
+          "description": "The corrected quarter, such as Q3 2026."
+        }
       }
     }
   }

@@ -19,6 +19,7 @@ CONF_GOO_SURCHARGE_RP = "goo_surcharge_rp"
 CONF_REMUNERATION = "remuneration"
 REMUNERATION_QUARTERLY = "quarterly"
 REMUNERATION_SPOT = "spot"
+SPOT_RULE_YEAR = 2027  # from here on the spot rule prices every hour at once: nothing to correct
 
 SPOT_URL = "https://api.energy-charts.info/price"
 RATE_URL = "https://www.snb.ch/public/rss/en/exchangeRates"

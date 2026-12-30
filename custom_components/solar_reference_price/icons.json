@@ -1,4 +1,8 @@
 {
+  "services": {
+    "correct_quarter": { "service": "mdi:calculator" },
+    "undo_correction": { "service": "mdi:undo" }
+  },
   "entity": {
     "sensor": {
       "reference_price": {

@@ -1,8 +1,8 @@
 rules:
   # Bronze
   action-setup:
-    status: exempt
-    comment: The integration has no actions.
+    status: done
+    comment: Both actions are registered in async_setup.
   appropriate-polling:
     status: done
     comment: Every 6 hours; the price is published once a quarter.
@@ -15,9 +15,7 @@ rules:
   dependency-transparency:
     status: done
     comment: No requirements beyond Home Assistant's own aiohttp.
-  docs-actions:
-    status: exempt
-    comment: No actions.
+  docs-actions: done
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
@@ -38,9 +36,7 @@ rules:
     comment: A single entry; there is one Swiss reference market price.
 
   # Silver
-  action-exceptions:
-    status: exempt
-    comment: No actions.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters: done
   docs-installation-parameters: done
