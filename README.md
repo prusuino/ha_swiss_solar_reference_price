@@ -1,7 +1,7 @@
 # Swiss Solar Reference Price (SFOE)
 
 [![marketplace_badge](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://hacs.xyz/docs/marketplace/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/blob/main/LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/blob/main/LICENSE)
 [![Release](https://img.shields.io/github/v/release/prusuino/ha_swiss_solar_reference_price)](https://github.com/prusuino/ha_swiss_solar_reference_price/releases)
 [![Validate](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_swiss_solar_reference_price/actions/workflows/tests.yml)
@@ -266,7 +266,9 @@ This integration is provided **as-is, without any warranty**. Prices are compute
 
 ## License
 
-MIT — see [LICENSE](https://github.com/prusuino/ha_swiss_solar_reference_price/blob/main/LICENSE).
+Copyright (C) 2026 prusuino
+
+Source code: GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](https://github.com/prusuino/ha_swiss_solar_reference_price/blob/main/LICENSE). You may use, change and share it; if you pass it on, changed or built into something else, that has to be under the same licence and with its source code. It comes without any warranty.
 
 ## Related integrations
 
