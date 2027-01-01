@@ -363,11 +363,18 @@ class SpotPriceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         wanted = self._wanted(now)
         if not wanted <= self._settled():
             before = (self._prices, dict(self._sources))
-            failed = await self._async_read_due(now.date().isoformat(), wanted)
-            if failed is not None:
+            today = now.date().isoformat()
+            failed = await self._async_read_due(today, wanted)
+            # Sources that all answer, but with no price for today (an empty
+            # list, nothing but gaps): no error, and no price either.
+            empty = failed is None and today not in self._sources and bool(self._sources_to_ask())
+            if failed is not None or empty:
                 hosts = ", ".join(SOURCE_HOSTS[source] for source in self._sources_to_ask())
                 self.issues.failure("spot_unreachable", {"host": hosts})
-                _LOGGER.debug("Day-ahead prices could not be read from any source, keeping the ones already known")
+                if empty:
+                    _LOGGER.debug("Every source answered, but none has a price for today (%s); keeping the ones already known", hosts)
+                else:
+                    _LOGGER.debug("Day-ahead prices could not be read from any source, keeping the ones already known")
             else:
                 self.issues.clear("spot_unreachable")
             changed = changed or before != (self._prices, self._sources)

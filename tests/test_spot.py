@@ -490,3 +490,62 @@ async def test_a_wrong_rate_stored_by_1_11_1_is_replaced_at_the_start(
     assert asked(aioclient_mock, RATE_URL) == 0
     assert hass.states.get(FEEDIN).attributes["exchange_rate"] == 0.9243
 
+
+
+def serve_without_prices(mock: AiohttpClientMocker) -> None:
+    """Both sources answer properly, but neither has a price: the first with
+    nothing but gaps for today, the second with an index that lists no week."""
+    mock.clear_requests()
+    mock.get(CSV_URL, text=CSV)
+    day = prices("2026-12-14")
+    mock.get(SPOT_URL, json={**day, "price": [None] * len(day["price"])})
+    mock.get(RATE_URL, text=rate_feed("2026-12-11", 0.9279))
+    mock.get(SMARD, json={"timestamps": []})
+
+
+async def test_sources_that_answer_without_a_price_for_today_count_as_a_failure(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich, caplog
+) -> None:
+    caplog.set_level("DEBUG", logger="custom_components.solar_reference_price")
+    serve_without_prices(aioclient_mock)
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    # no error anywhere, so the entry loads and the price is simply not known
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(FEEDIN).state == STATE_UNKNOWN
+    assert entry.runtime_data.spot.data["source_errors"] == {}
+    assert "none has a price for today" in caplog.text
+
+    registry = ir.async_get(hass)
+    assert registry.async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is None  # one read is no notice yet
+    await entry.runtime_data.spot.async_refresh()
+    await entry.runtime_data.spot.async_refresh()
+    assert entry.runtime_data.spot.last_update_success
+    assert registry.async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is not None
+
+    serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
+    await entry.runtime_data.spot.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(FEEDIN).state == "0.14991"
+    assert registry.async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is None
+
+
+async def test_sources_without_tomorrow_leave_today_alone_and_raise_nothing(
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock: AiohttpClientMocker, zurich
+) -> None:
+    serve(aioclient_mock, spot=prices("2026-12-14"), rate=rate_feed("2026-12-11", 0.9279))
+    entry = spot_entry(hass)
+    await setup(hass, entry)
+    today = hass.states.get(FEEDIN).attributes["raw_today"]
+    assert len(today) == 96
+
+    # from noon on tomorrow is asked for; the sources answer, with nothing in it
+    serve_without_prices(aioclient_mock)
+    await travel(hass, zurich, "2026-12-14 13:09:00+01:00")
+    for _ in range(3):
+        await entry.runtime_data.spot.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(FEEDIN).state == "0.16104"
+    assert hass.states.get(FEEDIN).attributes["raw_today"] == today
+    assert hass.states.get(FEEDIN).attributes["raw_tomorrow"] == []
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"spot_unreachable_{entry.entry_id}") is None

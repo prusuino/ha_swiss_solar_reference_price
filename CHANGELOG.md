@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.1 — 2027-01-01
 
+- Fixed: when every source answered but none had a price for today, nothing was noted and the repair notice for unreachable spot prices was cleared. This now counts as a failed read; prices already held stay.
 - **Licence.** The source code is now under the GNU General Public License v3.0 (GPL-3.0). Versions up to and including 1.12.0 stay under the MIT License they were published with.
 - README: the spot rule also fits the dynamic feed-in tariff of BKW.
 
